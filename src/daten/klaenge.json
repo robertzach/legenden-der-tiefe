@@ -22,7 +22,7 @@
     "wind": { "beschreibung": "Wind", "prompt": "Moderate wind blowing across open water, soft gusts, realistic, no whistling", "sekunden": 15, "schleife": true }
   },
   "musik": {
-    "musik-ruhig": { "platzhalter": "musik-ruhig-platzhalter.m4a", "beschreibung": "Ruhige Musik beim Angeln und in den Menüs", "prompt": "Calm cinematic acoustic background music for a fishing game, fingerpicked guitar, soft piano, warm strings, peaceful nature mood, slow tempo, steady level, loopable without big ending", "sekunden": 90 },
-    "musik-kampf": { "platzhalter": "musik-kampf-platzhalter.m4a", "beschreibung": "Spannende Musik im Kampf mit dem Fisch", "prompt": "Exciting cinematic orchestral adventure music for fighting a giant fish, driving percussion, staccato strings, heroic low brass, suitable for children, constant energy from the first second, loopable without big ending", "sekunden": 60 }
+    "musik-ruhig": { "beschreibung": "Ruhige Musik beim Angeln und in den Menüs", "prompt": "Calm cinematic acoustic background music for a fishing game, fingerpicked guitar, soft piano, warm strings, peaceful nature mood, slow tempo, steady level, loopable without big ending", "sekunden": 90 },
+    "musik-kampf": { "beschreibung": "Spannende Musik im Kampf mit dem Fisch", "prompt": "Exciting cinematic orchestral adventure music for fighting a giant fish, driving percussion, staccato strings, heroic low brass, suitable for children, constant energy from the first second, loopable without big ending", "sekunden": 60 }
   }
 }

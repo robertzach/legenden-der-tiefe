@@ -35,9 +35,7 @@ npm run klaenge -- biss platsch
 Der erste Befehl erzeugt fehlende Klänge, der zweite bestimmte neu. Dafür muss `ELEVENLABS_API_KEY` in `.env` stehen.
 Die Datei ist von Git ausgeschlossen.
 
-**Noch zu erzeugen:** `musik-ruhig` und `musik-kampf`. Die Musik-Schnittstelle braucht einen bezahlten
-ElevenLabs-Tarif. Bis dahin spielen selbst erzeugte Platzhalter (`scripts/platzhalter-musik.py`), die der erste Befehl
-später automatisch ersetzt. Vor der Veröffentlichung die Nutzungsrechte des Tarifs prüfen.
+Für die Musik (`musik-ruhig`, `musik-kampf`) braucht das Konto einen bezahlten ElevenLabs-Tarif.
 
 ## Veröffentlichen
 

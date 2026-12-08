@@ -165,7 +165,7 @@ export class Wasser {
   }
 
   entsorgen() {
-    this.netz.material.uniforms.mirrorSampler.value?.dispose?.();
+    this.netz.material.uniforms.mirrorSampler.value?.renderTarget?.dispose();
     this.netz.geometry.dispose();
     this.netz.material.dispose();
   }

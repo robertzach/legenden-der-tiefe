@@ -1,0 +1,16 @@
+{
+  "gewaesser": [
+    { "id": "teich", "name": "Teich", "level": 1 },
+    { "id": "fluss", "name": "Fluss", "level": 3 },
+    { "id": "meer", "name": "Meer", "level": 5 }
+  ],
+  "plaetze": [
+    { "id": "teich-steg", "gewaesser": "teich", "name": "Steg", "boot": null },
+    { "id": "teich-mitte", "gewaesser": "teich", "name": "Teichmitte", "boot": "ruderboot" },
+    { "id": "fluss-ufer", "gewaesser": "fluss", "name": "Ufer", "boot": null },
+    { "id": "fluss-mitte", "gewaesser": "fluss", "name": "Flussmitte", "boot": "ruderboot" },
+    { "id": "meer-kueste", "gewaesser": "meer", "name": "Küste", "boot": null },
+    { "id": "meer-riff", "gewaesser": "meer", "name": "Riff", "boot": "motorboot" },
+    { "id": "meer-hochsee", "gewaesser": "meer", "name": "Hochsee", "boot": "hochseeboot" }
+  ]
+}

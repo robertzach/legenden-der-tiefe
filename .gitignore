@@ -1,0 +1,8 @@
+# Local secrets written by `elevenlabs onboard`
+/.env
+
+node_modules/
+dist/
+.vercel/
+.DS_Store
+.env*

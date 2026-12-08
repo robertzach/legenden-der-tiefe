@@ -1,0 +1,49 @@
+{
+  "tag": { "dauerSekunden": 480, "startStunde": 7, "wetterSekunden": [80, 160] },
+  "biss": { "warteSekunden": [3, 8], "anschlagSekunden": 2.2, "anschlagSekundenSelten": 1.3, "ohneInteresseSekunden": 9 },
+  "kampf": {
+    "wurfweite": [13, 26],
+    "kurbelTempo": 4.6,
+    "reissToleranzSekunden": 0.4,
+    "falscheRuteFaktor": 2.2,
+    "kescherMeter": 3.5
+  },
+  "verkauf": { "kleinsterFaktor": 0.6, "groessterFaktor": 1.6 },
+  "levelGrenzen": [0, 30, 80, 160, 280, 450, 700, 1050, 1500, 2100, 2900, 3900, 5200, 6800, 9000],
+  "startMuenzen": 20,
+  "seltenheitGewicht": { "1": 100, "2": 60, "3": 32, "4": 15, "5": 7 },
+  "ausruestung": {
+    "koeder": [
+      { "id": "wurm", "name": "Wurm", "preis": 0 },
+      { "id": "mais", "name": "Mais", "preis": 40 },
+      { "id": "gummifisch", "name": "Gummifisch", "preis": 90 },
+      { "id": "blinker", "name": "Blinker", "preis": 150 },
+      { "id": "wobbler", "name": "Wobbler", "preis": 350 },
+      { "id": "koederfisch", "name": "Köderfisch", "preis": 600 }
+    ],
+    "rute": [
+      { "id": "anfaengerrute", "name": "Anfängerrute", "preis": 0, "stufe": 0, "kraft": 3, "farbe": "#7a5a35" },
+      { "id": "spinnrute", "name": "Spinnrute", "preis": 200, "stufe": 1, "kraft": 5.5, "farbe": "#1d3b4a" },
+      { "id": "welsrute", "name": "Welsrute", "preis": 900, "stufe": 2, "kraft": 8, "farbe": "#2d3a24" },
+      { "id": "hochseerute", "name": "Hochseerute", "preis": 4500, "stufe": 3, "kraft": 11, "farbe": "#7d1f1a" }
+    ],
+    "schnur": [
+      { "id": "schnur1", "name": "Einfache Schnur", "preis": 0, "kraft": 0, "farbe": "#d8dcd2" },
+      { "id": "schnur2", "name": "Starke Schnur", "preis": 150, "kraft": 0.6, "farbe": "#7fa650" },
+      { "id": "schnur3", "name": "Geflochtene Schnur", "preis": 700, "kraft": 1.3, "farbe": "#d99a2b" },
+      { "id": "schnur4", "name": "Hochseeschnur", "preis": 3000, "kraft": 2.2, "farbe": "#c8452e" }
+    ],
+    "rolle": [
+      { "id": "rolle1", "name": "Einfache Rolle", "preis": 0, "tempo": 1, "farbe": "#6d7275" },
+      { "id": "rolle2", "name": "Schnelle Rolle", "preis": 180, "tempo": 1.2, "farbe": "#2d6f8e" },
+      { "id": "rolle3", "name": "Profirolle", "preis": 800, "tempo": 1.45, "farbe": "#b98a2f" },
+      { "id": "rolle4", "name": "Hochseerolle", "preis": 3500, "tempo": 1.75, "farbe": "#a83226" }
+    ],
+    "zubehoer": [{ "id": "kescher", "name": "Kescher", "preis": 120 }],
+    "boot": [
+      { "id": "ruderboot", "name": "Ruderboot", "preis": 400 },
+      { "id": "motorboot", "name": "Motorboot", "preis": 1800 },
+      { "id": "hochseeboot", "name": "Hochseeboot", "preis": 8000 }
+    ]
+  }
+}

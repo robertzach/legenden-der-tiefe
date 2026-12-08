@@ -1,0 +1,28 @@
+{
+  "geraeusche": {
+    "auswerfen": { "beschreibung": "Rute schwingt, Schnur surrt von der Rolle", "prompt": "Fishing rod cast: quick whoosh of the rod, then fishing line whirring off a spinning reel, close-up, realistic, no music", "sekunden": 1.8 },
+    "platsch": { "beschreibung": "Köder fällt ins Wasser", "prompt": "Small fishing lure plopping into calm water, single clean splash, realistic, close-up", "sekunden": 1 },
+    "biss": { "beschreibung": "Fisch beißt, Pose taucht ab", "prompt": "Fish suddenly strikes at the water surface, sharp aggressive splash with a tight line twang, realistic", "sekunden": 1 },
+    "kurbeln": { "beschreibung": "Rolle wird gekurbelt (Schleife)", "prompt": "Fishing reel being cranked steadily, fast mechanical clicking and soft whirring, close-up, constant speed, no other sounds", "sekunden": 3, "schleife": true },
+    "bremse": { "beschreibung": "Fisch zieht Schnur, Rollenbremse surrt (Schleife)", "prompt": "Fishing reel drag screaming as a strong fish pulls line out, rapid high-pitched ratchet buzzing, constant, close-up", "sekunden": 3, "schleife": true },
+    "kampfplatschen": { "beschreibung": "Fisch schlägt an der Oberfläche", "prompt": "Large fish thrashing violently at the water surface, heavy splashes, realistic", "sekunden": 2 },
+    "schnurriss": { "beschreibung": "Schnur reißt", "prompt": "Tight fishing line snapping, sharp crack and whip, then short silence, realistic, close-up", "sekunden": 1 },
+    "fang": { "beschreibung": "Fisch ist gelandet, kurze Fanfare", "prompt": "Short warm triumphant acoustic fanfare for a successful catch, brass and strings, uplifting, 2 seconds", "sekunden": 2.5 },
+    "muenzen": { "beschreibung": "Münzen beim Verkauf", "prompt": "Handful of metal coins dropped into a leather pouch, bright jingling, realistic", "sekunden": 1.2 },
+    "freilassen": { "beschreibung": "Fisch gleitet zurück ins Wasser", "prompt": "Fish gently released into water, soft splash and swimming away, few bubbles, calm, realistic", "sekunden": 1.8 },
+    "level": { "beschreibung": "Neues Level erreicht", "prompt": "Short magical level-up chime, rising warm bells and harp, elegant", "sekunden": 2 },
+    "tippen": { "beschreibung": "Taste gedrückt", "prompt": "Soft wooden button tap, very short, subtle user interface click", "sekunden": 0.5 }
+  },
+  "umgebung": {
+    "umgebung-teich": { "beschreibung": "Teich: Vögel, Frösche, leises Wasser", "prompt": "Peaceful pond ambience, songbirds, occasional distant frogs, very gentle water lapping, light insects, realistic field recording", "sekunden": 20, "schleife": true },
+    "umgebung-fluss": { "beschreibung": "Fluss: strömendes Wasser, Wald", "prompt": "Wide gentle river flowing over stones, forest birds in the background, realistic field recording", "sekunden": 20, "schleife": true },
+    "umgebung-meer": { "beschreibung": "Meer: Wellen, Möwen", "prompt": "Open sea ambience, rolling waves against a wooden boat hull, occasional distant seagulls, realistic field recording", "sekunden": 20, "schleife": true },
+    "nacht": { "beschreibung": "Nacht: Grillen", "prompt": "Quiet summer night ambience, crickets chirping, distant owl, realistic field recording", "sekunden": 15, "schleife": true },
+    "regen": { "beschreibung": "Regen auf Wasser", "prompt": "Steady rain falling on a lake surface, realistic field recording, no thunder", "sekunden": 15, "schleife": true },
+    "wind": { "beschreibung": "Wind", "prompt": "Moderate wind blowing across open water, soft gusts, realistic, no whistling", "sekunden": 15, "schleife": true }
+  },
+  "musik": {
+    "musik-ruhig": { "platzhalter": "musik-ruhig-platzhalter.m4a", "beschreibung": "Ruhige Musik beim Angeln und in den Menüs", "prompt": "Calm cinematic acoustic background music for a fishing game, fingerpicked guitar, soft piano, warm strings, peaceful nature mood, slow tempo, steady level, loopable without big ending", "sekunden": 90 },
+    "musik-kampf": { "platzhalter": "musik-kampf-platzhalter.m4a", "beschreibung": "Spannende Musik im Kampf mit dem Fisch", "prompt": "Exciting cinematic orchestral adventure music for fighting a giant fish, driving percussion, staccato strings, heroic low brass, suitable for children, constant energy from the first second, loopable without big ending", "sekunden": 60 }
+  }
+}

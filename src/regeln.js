@@ -129,7 +129,7 @@ export class Kampf {
     this.spannung += (Math.min(ziel, 1.6) - this.spannung) * (1 - Math.exp(-traegheit * dt));
 
     if (kurbelt) this.distanz -= this.tempo * (this.flucht ? 0.25 : 1) * dt;
-    else if (this.flucht) this.distanz += (0.5 + this.fischkraft * 0.12) * this.ausdauer * dt;
+    else if (this.flucht) this.distanz += (0.4 + this.fischkraft * 0.06) * this.ausdauer * dt;
     this.distanz = Math.min(this.distanz, this.start * 1.6);
 
     this.ueberlast = this.spannung >= 1 ? this.ueberlast + dt : 0;
@@ -181,6 +181,9 @@ export function kaufen(profil, art, id) {
   if (!w || profil.besitz.includes(id) || profil.muenzen < w.preis) return false;
   profil.muenzen -= w.preis;
   profil.besitz.push(id);
-  if (art in profil.gewaehlt) profil.gewaehlt[art] = id;
+  const stelle = (x) => konfig.ausruestung[art].findIndex((e) => e.id === x);
+  // Schnur und Rolle: immer die beste verwenden, auch wenn später eine einfachere gekauft wird.
+  const besser = !['schnur', 'rolle'].includes(art) || stelle(id) > stelle(profil.gewaehlt[art]);
+  if (art in profil.gewaehlt && besser) profil.gewaehlt[art] = id;
   return true;
 }

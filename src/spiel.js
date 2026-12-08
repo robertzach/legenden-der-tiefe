@@ -1,0 +1,254 @@
+// Spielablauf: auswerfen, warten, anschlagen, kämpfen, verkaufen oder freilassen.
+import * as r from './regeln.js';
+
+const { konfig } = r;
+const WOLKEN = { sonne: 0.22, wolken: 0.72, regen: 0.98 };
+const naehern = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
+
+export class Spiel {
+  constructor(welt, speicher, ton) {
+    Object.assign(this, { welt, speicher, ton });
+    this.profil = null;
+    this.phase = 'menue';
+    this.stunde = konfig.tag.startStunde;
+    this.wetter = 'sonne';
+    this.wolken = WOLKEN.sonne;
+    this.regen = 0;
+    this.wetterUhr = 100;
+    this.gedrueckt = false;
+  }
+
+  // --- Profil ---
+
+  anmelden(id) {
+    this.profil = this.speicher.oeffnen(id);
+    const g = this.profil.gewaehlt;
+    this.welt.ort(g.platz);
+    this.welt.ausruesten(g);
+    this.ui.ansicht();
+    this.setze('bereit');
+    if (!this.speicher.funktioniert) this.ui.meldung('Dieser Browser kann den Spielstand nicht speichern.', 6);
+    else if (!Object.keys(this.profil.album).length) this.ui.meldung('Tippe auf „Auswerfen“!', 5);
+  }
+
+  abmelden() {
+    if (this.phase === 'kampf' || this.phase === 'ergebnis') return;
+    this.welt.einholen();
+    this.speicher.sichern();
+    this.profil = null;
+    this.setze('menue');
+    this.ui.profile(this.speicher);
+  }
+
+  tonSchalten(kanal) {
+    this.ton.schalten(kanal);
+    this.speicher.sichern();
+    this.ui.tonAnzeige();
+  }
+
+  // --- Auswahl ---
+
+  reisen(platz) {
+    this.profil.gewaehlt.platz = platz;
+    this.speicher.sichern();
+    this.welt.ort(platz);
+    this.ui.schliessen();
+    this.setze('bereit');
+  }
+
+  waehlen(art, id) {
+    this.profil.gewaehlt[art] = id;
+    this.speicher.sichern();
+    this.welt.ausruesten(this.profil.gewaehlt);
+    this.ton.spiele('tippen', 0.6);
+  }
+
+  kaufen(art, id) {
+    if (!r.kaufen(this.profil, art, id)) return;
+    this.speicher.sichern();
+    this.ton.spiele('muenzen');
+    this.welt.ausruesten(this.profil.gewaehlt);
+    this.ui.stand();
+  }
+
+  // --- Eingabe ---
+
+  druecken() {
+    if (this.gedrueckt) return;
+    this.gedrueckt = true;
+    if (this.phase === 'bereit') this.auswerfen(0.55, 0);
+    else if (this.phase === 'warten') this.ui.meldung('Noch nicht! Warte, bis die Pose untergeht.', 1.8);
+    else if (this.phase === 'biss') this.anschlagen();
+  }
+
+  loslassen() {
+    this.gedrueckt = false;
+  }
+
+  /** kraft 0..1, seite -1..1 */
+  auswerfen(kraft, seite) {
+    if (this.phase !== 'bereit') return;
+    const [min, max] = konfig.kampf.wurfweite;
+    this.weite = min + (max - min) * Math.min(1, Math.max(0, kraft));
+    this.uhr = this.welt.werfen(this.weite, Math.min(1, Math.max(-1, seite)));
+    this.ton.spiele('auswerfen');
+    this.ui.meldungWeg();
+    this.setze('wurf');
+  }
+
+  einholen() {
+    if (this.phase !== 'warten') return;
+    this.welt.einholen();
+    this.setze('bereit');
+  }
+
+  anschlagen() {
+    const { fisch, kg } = this.biss;
+    this.kampf = new r.Kampf({ fisch, kg, ausruestung: this.profil.gewaehlt, weite: this.weite, kescher: this.profil.besitz.includes('kescher') });
+    this.welt.kampfStart(fisch, kg);
+    this.ui.kampfFisch();
+    this.warFlucht = false;
+    // Erst loslassen und neu drücken wäre für Kinder verwirrend: Gedrückt halten kurbelt sofort weiter.
+    this.setze('kampf');
+  }
+
+  entscheiden(wie) {
+    if (this.phase !== 'ergebnis') return;
+    const { fisch, kg } = this.biss;
+    if (wie === 'verkaufen') {
+      this.ton.spiele('muenzen');
+      this.ui.meldung(`+${r.verkaufen(this.profil, fisch, kg)} Münzen`, 1.8);
+    } else {
+      const e = r.freilassen(this.profil, fisch, kg);
+      this.ton.spiele('freilassen');
+      if (e.aufgestiegen) {
+        const neu = r.gewaesser.find((g) => g.level === e.level);
+        this.ton.spiele('level');
+        this.ui.meldung(neu ? `Level ${e.level}! ${neu.name} ist jetzt offen.` : `Level ${e.level}!`, 4);
+      } else this.ui.meldung(`+${e.punkte} Erfahrung`, 1.8);
+    }
+    this.speicher.sichern();
+    this.welt.einholen();
+    this.ui.stand();
+    this.setze('bereit');
+  }
+
+  setze(phase) {
+    this.phase = phase;
+    if (phase !== 'menue') this.ui.phase(phase);
+    if (phase !== 'kampf') this.ui.hud?.classList.remove('gefahr');
+  }
+
+  // --- Jedes Bild ---
+
+  schritt(dt) {
+    this.#himmel(dt);
+    this.#klang();
+    const { welt } = this;
+    if (this.phase === 'wurf' && (this.uhr -= dt) <= 0) {
+      this.ton.spiele('platsch');
+      this.#warten();
+    } else if (this.phase === 'warten') this.#wartenSchritt(dt);
+    else if (this.phase === 'biss' && (this.uhr -= dt) <= 0) {
+      this.ui.meldung('Zu spät, der Fisch ist weg.', 2);
+      welt.versunken = 0;
+      this.#warten();
+    } else if (this.phase === 'kampf') this.#kampfSchritt(dt);
+    welt.schritt(dt, { stunde: this.stunde, wolken: this.wolken, regen: this.regen });
+    if (this.profil) this.ui.wetter(this.stunde, this.wetter);
+  }
+
+  #warten() {
+    const g = this.profil.gewaehlt;
+    this.biss = r.naechsterBiss({ platz: g.platz, koeder: g.koeder, stunde: this.stunde, wetter: this.wetter });
+    this.uhr = this.biss?.warten ?? konfig.biss.ohneInteresseSekunden;
+    this.zupfUhr = this.uhr * (0.35 + Math.random() * 0.25);
+    this.setze('warten');
+  }
+
+  #wartenSchritt(dt) {
+    if (this.ui.offen) return; // Im Fenster läuft die Zeit nicht weiter
+    this.uhr -= dt;
+    if (this.biss && this.zupfUhr && this.uhr < this.zupfUhr) {
+      this.zupfUhr = 0;
+      this.welt.zupfen(0.3);
+    }
+    if (this.uhr > 0) return;
+    if (!this.biss) {
+      this.ui.meldung('Den Köder mag hier keiner. Nimm einen anderen!', 4);
+      this.welt.einholen();
+      this.setze('bereit');
+      return;
+    }
+    this.uhr = r.anschlagZeit(this.biss.fisch);
+    this.welt.zupfen(1);
+    this.welt.spritzen(this.welt.ziel, 18, 0.7);
+    this.ton.spiele('biss');
+    navigator.vibrate?.([60, 40, 90]);
+    this.gedrueckt = false;
+    this.setze('biss');
+  }
+
+  #kampfSchritt(dt) {
+    const k = this.kampf;
+    const ergebnis = k.schritt(dt, this.gedrueckt);
+    if (k.flucht && !this.warFlucht && Math.random() < (this.biss.fisch.aussehen.springt ? 0.7 : 0.25)) {
+      this.welt.springen();
+      this.ton.spiele('kampfplatschen', 0.9);
+    }
+    this.warFlucht = k.flucht;
+    this.welt.kampfBild(dt, k, this.gedrueckt);
+    this.ui.kampf(k);
+    if (k.spannung > 0.85) navigator.vibrate?.(20);
+    if (ergebnis === 'gerissen') {
+      this.ton.spiele('schnurriss');
+      if (k.ruteZuSchwach) {
+        const rute = konfig.ausruestung.rute[this.biss.fisch.rute];
+        this.ui.meldung(`Zu stark! Dafür brauchst du die ${rute.name}.`, 4.5, rute.id);
+      } else this.ui.meldung('Die Schnur ist gerissen. Lass bei Rot kurz los!', 3.5);
+      this.welt.einholen();
+      this.gedrueckt = false;
+      this.setze('bereit');
+    } else if (ergebnis === 'gefangen') {
+      this.ton.spiele('fang');
+      const album = r.insAlbum(this.profil, this.biss.fisch, this.biss.kg);
+      this.speicher.sichern();
+      this.gedrueckt = false;
+      this.welt.zeigen();
+      this.setze('ergebnis');
+      this.ui.ergebnis({ ...this.biss, ...album });
+    }
+  }
+
+  #himmel(dt) {
+    this.stunde = (this.stunde + (dt * 24) / konfig.tag.dauerSekunden) % 24;
+    if ((this.wetterUhr -= dt) <= 0) {
+      const [a, b] = konfig.tag.wetterSekunden;
+      this.wetterUhr = a + Math.random() * (b - a);
+      const moeglich = { sonne: ['wolken'], wolken: ['sonne', 'regen'], regen: ['wolken', 'sonne'] }[this.wetter];
+      this.wetter = moeglich[Math.floor(Math.random() * moeglich.length)];
+    }
+    this.wolken = naehern(this.wolken, WOLKEN[this.wetter], 0.25, dt);
+    this.regen = naehern(this.regen, this.wetter === 'regen' ? 1 : 0, this.wetter === 'regen' ? 0.15 : 0.4, dt);
+  }
+
+  #klang() {
+    const t = this.ton, kampf = this.phase === 'kampf';
+    const ort = this.welt.platz?.gewaesser;
+    const nacht = r.tageszeit(this.stunde) === 'nacht';
+    const rund = (x) => Math.round(x * 20) / 20;
+    const soll = {
+      'umgebung-teich': ort === 'teich' ? (nacht ? 0.15 : 0.5) : 0,
+      'umgebung-fluss': ort === 'fluss' ? 0.5 : 0,
+      'umgebung-meer': ort === 'meer' ? 0.55 : 0,
+      nacht: nacht && ort !== 'meer' ? 0.4 : 0,
+      regen: rund(this.regen * 0.6),
+      wind: rund(Math.max(0, this.wolken - 0.5) * (ort === 'meer' ? 0.7 : 0.4)),
+      'musik-ruhig': kampf ? 0 : 0.28,
+      'musik-kampf': kampf ? 0.42 : 0,
+      kurbeln: kampf && this.gedrueckt ? 0.55 : 0,
+      bremse: kampf && !this.gedrueckt && this.kampf.flucht ? 0.45 : 0,
+    };
+    for (const [n, v] of Object.entries(soll)) if (t.soll[n] !== v) t.schleife(n, v, n === 'kurbeln' || n === 'bremse' ? 0.12 : 1.5);
+  }
+}

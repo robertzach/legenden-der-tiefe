@@ -291,7 +291,7 @@ export function fischModell(daten) {
     const N = 24, u = [], o = [];
     for (let i = 0; i <= N; i++) {
       const s = (i / N) * 2 - 1, b = Math.abs(s);
-      let l = { gerade: 0.88 + 0.12 * b, gabel: 0.5 + 0.5 * b ** 1.2, sichel: 0.16 + 0.84 * b ** 1.5, rund: Math.sqrt(1 - b * b * 0.75), hai: s > 0 ? 0.22 + 0.95 * b ** 1.3 : 0.22 + 0.5 * b ** 1.3 }[sw.form];
+      let l = { gerade: 0.88 + 0.12 * b, gabel: 0.5 + 0.5 * b ** 1.2, sichel: 0.16 + 0.84 * b ** 1.5, rund: Math.sqrt(1 - b * b * 0.75), hai: s > 0 ? 0.3 + 0.62 * b ** 1.3 : 0.3 + 0.28 * b ** 1.3 }[sw.form];
       let h = sw.hoehe * Math.sin((b * Math.PI) / 2) ** 0.9 * (sw.form === 'hai' && s < 0 ? 0.62 : 1);
       l *= sw.laenge;
       const y0 = (s > 0 ? oben(1) : unten(1)) * s;
@@ -331,7 +331,7 @@ export function fischModell(daten) {
   const am = new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.08, clearcoat: 1 });
   for (const z of [1, -1]) {
     const e = dazu(ag, am);
-    if (a.hammer) e.position.set(X(0.045), 0, z * (a.hammer + 0.004));
+    if (a.hammer) e.position.set(X(0.025) - a.hammer * 0.15, 0.002, z * (a.hammer - 0.004));
     else {
       const w = (au.v ?? 0.34) * Math.PI;
       const cy = Math.cos(w), sz = Math.sin(w);
@@ -348,7 +348,7 @@ export function fischModell(daten) {
     dazu(s, koerperStoff(a.farben[0]));
   }
   if (a.hammer) {
-    const s = new THREE.SphereGeometry(1, 20, 12).scale(0.042, 0.018, a.hammer).translate(X(0.04), 0.002, 0);
+    const s = new THREE.SphereGeometry(1, 20, 12).scale(0.046, 0.021, a.hammer).translate(X(0.025), 0.002, 0);
     const q = s.attributes.position;
     for (let i = 0; i < q.count; i++) q.setX(i, q.getX(i) - Math.abs(q.getZ(i)) * 0.16);
     s.computeVertexNormals();
@@ -359,8 +359,8 @@ export function fischModell(daten) {
       const y = l > 0.1 ? 0 : -unten(t) * 0.85, b = breit(t) * (l > 0.1 ? 0.95 : 0.5) * z;
       const k = new THREE.CatmullRomCurve3([
         new THREE.Vector3(X(t), y, b),
-        new THREE.Vector3(X(t) + l * 0.25, y + (l > 0.1 ? 0.03 : -l * 0.5), b + z * l * 0.45),
-        new THREE.Vector3(X(t) - l * 0.35, y - (l > 0.1 ? 0.05 : l), b + z * l * 0.75),
+        new THREE.Vector3(X(t) + l * 0.05, y + (l > 0.1 ? 0.015 : -l * 0.5), b + z * l * 0.45),
+        new THREE.Vector3(X(t) - l * 0.6, y - (l > 0.1 ? 0.05 : l), b + z * l * 0.7),
       ]);
       dazu(new THREE.TubeGeometry(k, 12, 0.0035, 5), koerperStoff(a.farben[0]));
     }

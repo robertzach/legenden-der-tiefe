@@ -56,7 +56,7 @@ export class Himmel {
           float h(vec2 p){ p = fract(p*vec2(123.34,456.21)); p += dot(p,p+45.32); return fract(p.x*p.y); }
           float n(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
             return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y); }
-          float fbm(vec2 p){ float s=0.0,a=0.5; for(int i=0;i<5;i++){ s+=a*n(p); p=p*2.03+vec2(17.1,9.2); a*=0.5; } return s; }
+          float fbm(vec2 p){ float s=0.0,a=0.5; for(int i=0;i<4;i++){ s+=a*n(p); p=p*2.03+vec2(17.1,9.2); a*=0.5; } return s; }
           void main(){
             vec3 d = normalize(r);
             float y = max(d.y,0.0);
@@ -67,8 +67,8 @@ export class Himmel {
             f += lichtfarbe*smoothstep(0.99935,0.9997,c)*mix(9.0,1.6,nacht)*frei;
             f += lichtfarbe*pow(c,350.0)*0.25*nacht*frei;
             if(nacht>0.01){
-              vec2 s = d.xz/(d.y+0.6)*90.0; vec2 z = floor(s); float q = h(z);
-              f += vec3(0.9,0.95,1.0)*step(0.975,q)*smoothstep(0.28,0.0,length(fract(s)-0.5))*nacht*frei*smoothstep(0.03,0.3,d.y)*(q-0.97)*40.0;
+              vec2 s = d.xz/(d.y+0.6)*150.0; vec2 z = floor(s); float q = h(z);
+              f += vec3(0.9,0.95,1.0)*step(0.982,q)*smoothstep(0.24,0.0,length(fract(s)-0.5))*nacht*frei*smoothstep(0.03,0.3,d.y)*(q-0.975)*38.0;
             }
             if(d.y>0.01){
               vec2 p = d.xz/(d.y+0.11)*1.15 + vec2(zeit*0.007,zeit*0.003);
@@ -122,7 +122,7 @@ export class Himmel {
     this.umgebung.groundColor.copy(this.horizont).multiply(new THREE.Color(0.42, 0.42, 0.3));
     this.umgebung.intensity = THREE.MathUtils.lerp(a.u, b.u, q) * (1.9 - grau * 0.3);
     this.nebel.color.copy(this.horizont);
-    this.nebel.density = 0.0026 + regen * 0.0055 + grau * 0.0012;
+    this.nebel.density = 0.0019 + regen * 0.0055 + grau * 0.0012;
     this.uniforms.wolken.value = wolken;
     this.uniforms.nacht.value = this.nacht;
     this.uniforms.zeit.value = zeit;

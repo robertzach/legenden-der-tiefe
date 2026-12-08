@@ -143,8 +143,8 @@ export function fichte(saat) {
       for (let i = 0; i < l; i += 2.1) {
         const q = i / l;
         const px = 128 + seite * i, py = y + haengt * q * q + (1 - q) * 3;
-        const licht = 10 + (1 - t) * 5 + q * 12 + (seite < 0 ? 5 : 0) + z() * 9;
-        x.strokeStyle = hsl(100 + z() * 34, 24 + z() * 16, licht, 0.95);
+        const licht = 5 + (1 - t) * 4 + q * 9 + (seite < 0 ? 3 : 0) + z() * 8;
+        x.strokeStyle = hsl(95 + z() * 45, 14 + z() * 14, licht, 0.95);
         x.lineWidth = 1 + z();
         x.beginPath();
         x.moveTo(px, py);
@@ -159,34 +159,41 @@ export function fichte(saat) {
 export function laubbaum(saat) {
   const [c, x] = leinwand(512, 512);
   const z = zufallVon(saat);
-  const spitzen = [];
+  // Stamm mit Ästen
+  x.lineCap = 'round';
   const ast = (px, py, w, l, d) => {
     const ex = px + Math.cos(w) * l, ey = py + Math.sin(w) * l;
-    x.strokeStyle = hsl(28, 18, 15 + z() * 8);
+    x.strokeStyle = hsl(30, 12, 10 + z() * 9);
     x.lineWidth = d;
-    x.lineCap = 'round';
     x.beginPath();
     x.moveTo(px, py);
-    x.quadraticCurveTo((px + ex) / 2 + (z() - 0.5) * l * 0.25, (py + ey) / 2, ex, ey);
+    x.lineTo(ex, ey);
     x.stroke();
-    if (l < 42) spitzen.push([ex, ey]);
-    if (l > 20) for (let i = 0; i < 3; i++) ast(ex, ey, w + (i - 1) * 0.5 + (z() - 0.5) * 0.45, l * (0.66 + z() * 0.14), d * 0.62);
+    if (l > 26) for (let i = 0; i < 3; i++) ast(ex, ey, w + (i - 1) * 0.5 + (z() - 0.5) * 0.5, l * 0.68, d * 0.6);
   };
-  ast(256, 512, -Math.PI / 2, 128, 21);
-  const blaetter = [];
-  for (const [a, b] of spitzen)
-    for (let i = 0; i < 34; i++) {
-      const w = z() * 6.28, r = Math.sqrt(z()) * 40;
-      blaetter.push([a + Math.cos(w) * r, b + Math.sin(w) * r * 0.75, (-Math.sin(w) * r) / 40]);
+  ast(256, 512, -Math.PI / 2 + (z() - 0.5) * 0.1, 120, 17);
+  // Krone aus vielen unregelmäßigen Laubbüscheln, die fast bis zum Boden reichen
+  const bueschel = [];
+  for (let i = 0; i < 120; i++) {
+    const h = z() ** 0.8;
+    const weit = Math.sin(Math.min(1, h * 0.86 + 0.16) * Math.PI) ** 0.6 * (150 + 60 * z());
+    bueschel.push([256 + (z() * 2 - 1) * weit, 450 - h * 385, 20 + z() * 30]);
+  }
+  bueschel.sort((a, b) => a[1] - b[1]);
+  const ton = 68 + z() * 24;
+  for (const [bx, by, br] of bueschel) {
+    const tiefe = z() * 5;
+    for (let i = 0; i < br * 7; i++) {
+      const w = z() * 6.28, r = Math.sqrt(z()) * br;
+      const a = bx + Math.cos(w) * r * 1.25, b = by + Math.sin(w) * r * 0.75;
+      if (a < 4 || a > 508 || b < 4) continue;
+      // Oben hell, unten im Schatten: gibt der Krone Tiefe
+      const h = 11 + tiefe - Math.sin(w) * (r / br) * 8 - Math.cos(w) * (r / br) * 2 + z() * 7;
+      x.fillStyle = hsl(ton + z() * 22, 18 + z() * 16, Math.max(4, h), 0.95);
+      x.beginPath();
+      x.ellipse(a, b, 1.6 + z() * 2.4, 1 + z() * 1.4, z() * 3.14, 0, 6.3);
+      x.fill();
     }
-  blaetter.sort((a, b) => a[2] - b[2]);
-  const ton = 72 + z() * 22;
-  for (const [a, b, oben] of blaetter) {
-    const h = 17 + oben * 9 + ((256 - a) / 512) * 8 + ((300 - b) / 512) * 12 + z() * 10;
-    x.fillStyle = hsl(ton + z() * 18, 32 + z() * 16, Math.max(8, h), 0.96);
-    x.beginPath();
-    x.ellipse(a, b, 2.2 + z() * 2.6, 1.3 + z() * 1.6, z() * 3.14, 0, 6.3);
-    x.fill();
   }
   return c;
 }

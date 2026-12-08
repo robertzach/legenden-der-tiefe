@@ -14,7 +14,7 @@ const netz = (g, m, x = 0, y = 0, z = 0) => {
 };
 const gruppe = (...teile) => {
   const g = new THREE.Group();
-  g.add(...teile);
+  if (teile.length) g.add(...teile);
   return g;
 };
 const rohr = (punkte, r, m, seg = 24) => new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(punkte), seg, r, 8), m);
@@ -148,10 +148,14 @@ export function koeder(id) {
     return gruppe(w, haken(-0.02, 0.1, 2.2));
   }
   if (id === 'mais') {
-    const m = new THREE.MeshPhysicalMaterial({ color: '#eeb422', roughness: 0.3, clearcoat: 0.6 });
+    const m = new THREE.MeshPhysicalMaterial({ color: '#e08f0c', roughness: 0.35, clearcoat: 0.6 });
     return gruppe(
       ...[[-0.24, 0.02, 0.1], [0.02, 0.1, 0.5], [0.25, -0.03, -0.4]].map(([x, y, d]) => {
-        const k = netz(new THREE.SphereGeometry(0.16, 18, 14).scale(0.85, 1.1, 0.65), m, x, y, 0);
+        const korn = new THREE.SphereGeometry(0.16, 20, 16).scale(1, 1, 0.6), p = korn.attributes.position;
+        // Oben breit und kantig, unten spitz wie ein Maiskorn
+        for (let i = 0; i < p.count; i++) p.setX(i, p.getX(i) * (p.getY(i) > 0 ? 1.12 : 1.12 + p.getY(i) * 3.4)), p.setY(i, Math.min(p.getY(i), 0.11) * 1.1);
+        korn.computeVertexNormals();
+        const k = netz(korn, m, x, y, 0);
         k.rotation.z = d;
         return k;
       }),
@@ -200,7 +204,7 @@ export function boot(id) {
   const gross = id === 'hochseeboot';
   const L = holz ? 3.6 : gross ? 7.5 : 4.8, B = holz ? 0.72 : gross ? 1.65 : 1.02, H = holz ? 0.42 : gross ? 1.15 : 0.66;
   const g = new THREE.Group();
-  const bug = -L * 0.62;
+  const bug = -L * (holz ? 0.62 : gross ? 0.47 : 0.6);
   const breite = (t) => B * Math.sin(Math.min(1, t * 1.25 + 0.02) * Math.PI * 0.5) ** 0.75 * (t > 0.8 ? 1 - (t - 0.8) * 0.5 : 1);
   const bord = (t) => H * (1 + (1 - t) ** 2.4 * 0.5);
   const N = 30, M = 8;
@@ -210,7 +214,8 @@ export function boot(id) {
       for (let j = 0; j <= M * 2; j++) {
         const t = i / N, s = j / M - 1, k = Math.abs(s);
         const b = Math.max(0.004, breite(t) - (innen ? 0.045 : 0));
-        const y = -0.22 * Math.min(1, t * 3) + (bord(t) + 0.22 * Math.min(1, t * 3)) * k ** 2.1 + (innen ? 0.03 * (1 - k) : 0);
+        let y = -0.22 * Math.min(1, t * 3) + (bord(t) + 0.22 * Math.min(1, t * 3)) * k ** 2.1;
+        if (innen) y = Math.max(y, H * 0.4); // Boden über der Wasserlinie
         pos.push(Math.sign(s) * b * Math.sin((k * Math.PI) / 2) ** 0.8, y, bug + t * L - (1 - t) ** 6 * k * 0.35);
         uv.push(t * L * 0.5, j / 4);
         if (i && j) {
@@ -258,17 +263,19 @@ export function boot(id) {
       links.push([-breite(t) + 0.03, bug + t * L - (1 - t) ** 6 * 0.35, bord(t)]);
       rechts.push([breite(t) - 0.03, bug + t * L - (1 - t) ** 6 * 0.35, bord(t)]);
     }
-    const pos = [], idx = [];
+    const pos = [], idx = [], uv = [];
     links.forEach((l, i) => {
       const r = rechts[i];
       pos.push(l[0], l[2] - 0.02, l[1], 0, l[2] + 0.03, l[1], r[0], r[2] - 0.02, r[1]);
+      uv.push(l[1] * 0.4, l[0] * 1.1, l[1] * 0.4, 0, r[1] * 0.4, r[0] * 1.1);
       if (i) for (const k of [0, 1]) idx.push(i * 3 - 3 + k, i * 3 + k, i * 3 - 2 + k, i * 3 - 2 + k, i * 3 + k, i * 3 + 1 + k);
     });
     const dg = new THREE.BufferGeometry();
     dg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    dg.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
     dg.setIndex(idx);
     dg.computeVertexNormals();
-    g.add(new THREE.Mesh(dg, stoff(gross ? '#b08a5c' : '#eef1f0', { roughness: 0.7, side: THREE.DoubleSide })));
+    g.add(new THREE.Mesh(dg, stoff(gross ? '#ffffff' : '#dfe4e3', { map: gross ? holzTextur([168, 128, 84], 8) : null, roughness: 0.75, side: THREE.DoubleSide })));
     const hoch = gross ? 0.5 : 0.24;
     for (const s of [1, -1]) {
       rand(s, hoch, 0.06, 0.014, metall());
@@ -305,7 +312,13 @@ export function boot(id) {
 }
 
 export function rutenBild(id) {
-  const r = new Rute(id, 'rolle1');
-  r.biegen(0.12, 0);
+  // Nur der Griff mit Rolle und der untere Teil, sonst wäre auf dem kleinen Bild nichts zu erkennen.
+  const r = new Rute(id, ['rolle1', 'rolle2', 'rolle3', 'rolle4'][ware.rute[id].stufe]);
+  r.biegen(0.05, 0);
+  r.blank.geometry.setIndex([...r.blank.geometry.index.array].slice(0, 6 * r.R * 6));
+  r.blank.geometry.setAttribute('position', r.blank.geometry.attributes.position.clone());
+  for (const ring of r.ringe.slice(1)) ring.removeFromParent();
+  const p = r.blank.geometry.attributes.position;
+  for (let i = 7 * r.R; i < p.count; i++) p.setXYZ(i, p.getX(6 * r.R), p.getY(6 * r.R), p.getZ(6 * r.R));
   return r.gruppe;
 }

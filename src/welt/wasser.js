@@ -101,9 +101,10 @@ export class Wasser {
         if(vTiefe<-0.25) discard;
         vec3 blick = eye-ort; float weit = length(blick); blick /= weit;
         vec2 p = ort.xz - stroemung*time;
-        vec2 n = nm(p*0.31+vec2(time*0.021,time*0.034))*0.34
-               + nm(p.yx*0.127-vec2(time*0.013,time*-0.017))*0.4
-               + nm(p*0.037+vec2(-time*0.006,time*0.008))*0.42;
+        vec2 n = nm(p*0.83+vec2(-time*0.05,time*0.062))*0.5*smoothstep(26.0,4.0,weit)
+               + nm(p*0.29+vec2(time*0.021,time*0.034))*0.62
+               + nm(p.yx*0.113-vec2(time*0.013,time*-0.017))*0.42
+               + nm(p*0.031+vec2(-time*0.006,time*0.008))*0.22;
         n *= rau*mix(1.0,0.4,smoothstep(15.0,140.0,weit));
         if(regen>0.01 && weit<38.0) n += (tropfen(ort.xz*2.6)+tropfen(ort.xz*1.9+4.3))*0.4*regen*smoothstep(38.0,8.0,weit);
         for(int i=0;i<${RINGE};i++){

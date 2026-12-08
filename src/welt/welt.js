@@ -41,8 +41,8 @@ export class Welt {
     this.zeit = 0;
     this.blick = V(0, 0, -16);
     this.ziel = V(0, 0, -16); // wo Pose oder Fisch ist
-    this.rutenHaltung = { x: 0.42, y: 0.1, biegung: 0.03, seite: 0 };
-    this.soll = { x: 0.42, y: 0.1, biegung: 0.03, seite: 0 };
+    this.rutenHaltung = { x: 0.1, y: 0.12, biegung: 0.03, seite: 0 };
+    this.soll = { x: 0.1, y: 0.12, biegung: 0.03, seite: 0 };
     this.sprung = null;
     this.stufe = 0;
     this.messung = { zeit: 0, bilder: 0 };
@@ -149,7 +149,15 @@ export class Welt {
     const w = this.kampfWinkel + Math.sin(this.schwimmZeit * 0.9) * 0.34 * Math.min(1, anteil + 0.25) + Math.sin(this.schwimmZeit * 0.37) * 0.15;
     const alt = this.ziel.clone();
     this.ziel.set(Math.sin(w) * weite, 0, -Math.cos(w) * weite);
-    const f = this.fisch, l = f.scale.x;
+    // Kleine Fische in der Ferne größer zeichnen, sonst sieht man sie am Handy nicht.
+    const f = this.fisch;
+    f.scale.setScalar(Math.max(0.6, f.userData.laenge) * (1 + (Math.max(0, weite - 3) * 0.07) / Math.max(1, f.userData.laenge)));
+    const l = f.scale.x;
+    this.spur = (this.spur ?? 0) - dt;
+    if (this.spur <= 0 && !this.sprung) {
+      this.spur = kampf.flucht ? 0.35 : 0.8;
+      this.land.wasser.ring(this.ziel.x, this.ziel.z, 0.5 + Math.min(1, l * 0.3));
+    }
     const weg = this.ziel.clone().sub(alt);
     const richtung = Math.atan2(-weg.z, weg.x) + (weg.x > 0 ? 0.25 : -0.25) * (kurbelt ? 1 : 0);
     const diff = THREE.MathUtils.euclideanModulo(richtung - f.rotation.y + Math.PI, 2 * Math.PI) - Math.PI;
@@ -157,7 +165,7 @@ export class Welt {
     const u = f.userData.schwimmen;
     u.zeit.value += dt * (kampf.flucht ? 2 : 1);
     u.staerke.value = kampf.flucht ? 0.11 : 0.06;
-    let y = this.land.wasser.hoehe(this.ziel.x, this.ziel.z, this.zeit) - l * (kampf.flucht ? 0.035 : 0.085) + Math.sin(this.zeit * 3) * 0.02 * l;
+    let y = this.land.wasser.hoehe(this.ziel.x, this.ziel.z, this.zeit) - l * (kampf.flucht ? 0.01 : 0.045) + Math.sin(this.zeit * 3) * 0.02 * l;
     f.rotation.z = 0;
     if (this.sprung) {
       this.sprung.t += dt / this.sprung.dauer;
@@ -170,10 +178,10 @@ export class Welt {
       }
     }
     f.position.set(this.ziel.x, y, this.ziel.z);
-    if (!this.sprung && Math.random() < dt * (kampf.flucht ? 7 : 1.2)) this.spritzen(this.ziel, kampf.flucht ? 12 : 4, 0.5 + Math.min(1, l * 0.25));
+    if (!this.sprung && Math.random() < dt * (kampf.flucht ? 9 : 2.5)) this.spritzen(this.ziel, kampf.flucht ? 16 : 6, 0.5 + Math.min(1, l * 0.25));
     this.soll.biegung = 0.12 + kampf.spannung * 0.75;
     this.soll.seite = THREE.MathUtils.clamp(this.ziel.x / weite, -0.5, 0.5) * kampf.spannung;
-    this.soll.x = 0.36;
+    this.soll.x = 0.2;
     this.soll.y = 0.5 + (kurbelt ? 0.06 : -0.05);
     if (kurbelt) this.rute.drehen(dt * 13);
     else if (kampf.flucht) this.rute.rolle.userData.spule.rotation.z -= dt * 25;
@@ -206,7 +214,7 @@ export class Welt {
   }
 
   ruhig() {
-    Object.assign(this.soll, { x: 0.42, y: 0.1, biegung: 0.03, seite: 0 });
+    Object.assign(this.soll, { x: 0.1, y: 0.12, biegung: 0.03, seite: 0 });
   }
 
   #fischWeg() {
@@ -236,7 +244,7 @@ export class Welt {
       this.boot.rotation.set(kipp * 0.22, 0, roll * 0.22);
     }
     this.blick.lerp(this.ziel, 1 - Math.exp(-2.2 * dt));
-    kamera.position.set(0, auge + h * 0.75 + Math.sin(this.zeit * 1.1) * 0.006, this.platz.boot ? 0.35 : -1.1);
+    kamera.position.set(0, auge + h * 0.75 + Math.sin(this.zeit * 1.1) * 0.006, this.platz.boot ? 0.35 : -0.9);
     const weit = Math.hypot(this.blick.x, this.blick.z);
     kamera.rotation.y = -Math.atan2(this.blick.x, -this.blick.z) * (kamera.aspect > 1 ? 0.5 : 0.85);
     kamera.rotation.x = -Math.atan2(auge, weit + 8) * (kamera.aspect > 1 ? 0.95 : 1.1) - 0.02 + kipp * 0.04;
@@ -284,22 +292,23 @@ export class Welt {
       const y = this.land.wasser.hoehe(this.ziel.x, this.ziel.z, this.zeit);
       this.tauch = daempfen(this.tauch ?? 0, this.versunken ?? 0, 12, dt);
       if (this.versunken < 0.9) this.versunken = daempfen(this.versunken, 0, 3, dt);
-      p.position.set(this.ziel.x, y + 0.03 - this.tauch * 0.34, this.ziel.z);
+      p.position.set(this.ziel.x, y + 0.03 - this.tauch * 0.2 * p.scale.x, this.ziel.z);
       p.rotation.set(Math.sin(this.zeit * 1.7) * 0.12, 0, Math.sin(this.zeit * 1.3 + 1) * 0.12 + this.tauch * 0.5);
     }
     // In der Ferne etwas größer, damit die Pose am Handy sichtbar bleibt
-    p.scale.setScalar(1 + Math.max(0, p.position.distanceTo(this.kamera.position) - 4) * 0.1);
+    p.scale.setScalar(1 + Math.max(0, p.position.distanceTo(this.kamera.position) - 3) * 0.2);
   }
 
   #fischBild(dt) {
     if (!this.gezeigt) return;
     const f = this.fisch, t = (this.gezeigt.t += dt);
     const ein = 1 - Math.exp(-t * 3.5), hochkant = this.kamera.aspect < 1;
-    const breite = 2 * 3 * Math.tan((this.kamera.fov * Math.PI) / 360) * this.kamera.aspect;
-    const gr = Math.min(breite * (hochkant ? 0.82 : 0.5), 2.6);
-    f.position.set(hochkant ? 0 : -breite * 0.17, -1.6 + ein * (hochkant ? 2 : 1.62), -3);
+    // Nah an der Kamera, damit kein Steg und keine Reling davor liegt
+    const D = 0.9, breite = 2 * D * Math.tan((this.kamera.fov * Math.PI) / 360) * this.kamera.aspect;
+    const gr = breite * (hochkant ? 0.82 : 0.5);
+    f.position.set(hochkant ? 0 : -breite * 0.17, D * ((1 - ein) * -0.6 + (hochkant ? 0.14 : 0.01)), -D);
     f.scale.setScalar(gr * 0.94);
-    f.rotation.set(0.1, -0.15 + Math.sin(t * 0.7) * 0.5, 0.08 + Math.sin(t * 1.1) * 0.03);
+    f.rotation.set(0.1, -0.2 + Math.sin(t * 0.7) * 0.7, 0.08 + Math.sin(t * 1.1) * 0.03);
     const u = f.userData.schwimmen;
     u.zeit.value += dt * 0.8;
     u.staerke.value = 0.035;
@@ -385,7 +394,7 @@ export class Welt {
     m.bilder++;
     if (m.zeit > 2.5) {
       this.bildrate = m.bilder / m.zeit;
-      if (this.bildrate < 36 && this.stufe < 3) {
+      if (this.bildrate < 27 && this.stufe < 3) {
         this.stufe++;
         this.land.wasser.spiegelTakt = [2, 2, 3, 4][this.stufe];
         this.groesse();
@@ -397,7 +406,7 @@ export class Welt {
   // --- Bilder für Album und Shop ---
 
   *bilder() {
-    const G = 256;
+    const G = 320;
     const szene = new THREE.Scene();
     szene.environment = this.spiegelraum;
     szene.environmentIntensity = 0.65;
@@ -419,9 +428,24 @@ export class Welt {
       r.setSize(b, h, false);
       r.setClearColor(0, 0);
       r.render(szene, kam);
+      // Leeren Rand wegschneiden, damit das Motiv die Karte füllt
       c.width = b;
       c.height = h;
-      c.getContext('2d').drawImage(r.domElement, 0, 0);
+      const x = c.getContext('2d', { willReadFrequently: true });
+      x.drawImage(r.domElement, 0, 0);
+      const d = x.getImageData(0, 0, b, h).data;
+      let [x0, y0, x1, y1] = [b, h, 0, 0];
+      for (let i = 3, n = 0; i < d.length; i += 4, n++)
+        if (d[i] > 12) {
+          const px = n % b, py = Math.floor(n / b);
+          x0 = Math.min(x0, px);
+          x1 = Math.max(x1, px + 1);
+          y0 = Math.min(y0, py);
+          y1 = Math.max(y1, py + 1);
+        }
+      c.width = x1 - x0;
+      c.height = y1 - y0;
+      x.drawImage(r.domElement, x0, y0, c.width, c.height, 0, 0, c.width, c.height);
       const url = c.toDataURL('image/webp', 0.85);
       szene.remove(o);
       entsorgen(o);

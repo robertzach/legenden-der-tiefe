@@ -82,7 +82,7 @@ function pflanzen(karte, orte, b, h, flaechen = 2, schnitt = 0.45) {
   const m = new THREE.InstancedMesh(g, new THREE.MeshStandardMaterial({ map: karte, alphaTest: schnitt, side: THREE.DoubleSide, roughness: 1 }), orte.length);
   // Beide Seiten gleich beleuchten
   m.material.onBeforeCompile = (s) => {
-    s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;');
+    s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal = normalize((viewMatrix * vec4(0.0, 0.85, 0.35, 0.0)).xyz); vec3 nonPerturbedNormal = normal;');
   };
   const o = new THREE.Object3D(), f = new THREE.Color();
   orte.forEach(([x, y, z, s, d, t = 1], i) => {
@@ -91,7 +91,7 @@ function pflanzen(karte, orte, b, h, flaechen = 2, schnitt = 0.45) {
     o.scale.set(s * (0.85 + (d % 1) * 0.3), s, s);
     o.updateMatrix();
     m.setMatrixAt(i, o.matrix);
-    m.setColorAt(i, f.setRGB(t * 1.45, t * 1.45, t * 1.35));
+    m.setColorAt(i, f.setRGB(t * 1.25, t * 1.2, t * 1.05));
   });
   m.frustumCulled = false;
   return m;
@@ -119,15 +119,15 @@ function steine(orte, saat) {
 }
 
 function berge(saat, weit, hoch, farbe, schnee) {
-  const N = 150, R = 10, pos = [], col = [], idx = [];
-  const c = new THREE.Color(), grund = new THREE.Color(farbe), fels = new THREE.Color('#8b8d90'), weiss = new THREE.Color('#e9eef4');
+  const N = 260, R = 16, pos = [], col = [], idx = [];
+  const c = new THREE.Color(), grund = new THREE.Color(farbe), fels = new THREE.Color('#62666a'), weiss = new THREE.Color('#cdd5dd');
   for (let j = 0; j <= R; j++)
     for (let i = 0; i <= N; i++) {
-      const w = (i / N) * Math.PI * 1.6 + Math.PI * 0.7, t = j / R;
+      const w = (i / N) * Math.PI * 2, t = j / R; // die Naht liegt hinter dem Spieler
       const k = fbm(w * 5 + saat, 3 + t * 0.6, 5) ** 1.5 * 1.9;
-      const y = hoch * k * t + (fbm(w * 30 + saat, t * 6, 3) - 0.5) * hoch * 0.16 * t - 4;
+      const y = hoch * k * t + (fbm(w * 34 + saat, t * 7, 4) - 0.5) * hoch * 0.34 * t - 4;
       const r = weit + t * hoch * 1.1 + (fbm(w * 18, t * 5 + saat, 3) - 0.5) * 40;
-      pos.push(Math.sin(w + Math.PI / 2) * r * -1, y, Math.cos(w + Math.PI / 2) * r);
+      pos.push(Math.sin(w) * r, y, Math.cos(w) * r);
       c.copy(grund).lerp(fels, glatt(y, hoch * 0.3, hoch * 0.6)).lerp(weiss, schnee ? glatt(y + fbm(w * 40, t * 9, 2) * 18, hoch * 0.62, hoch * 0.8) : 0);
       c.multiplyScalar(0.8 + fbm(w * 60, t * 20, 2) * 0.4);
       col.push(c.r, c.g, c.b);
@@ -144,7 +144,7 @@ function berge(saat, weit, hoch, farbe, schnee) {
   return new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: THREE.DoubleSide }));
 }
 
-export function steg(laenge = 4.2, breite = 1.9) {
+export function steg(laenge = 7.6, breite = 1.7) {
   const teile = [];
   const z = zufallVon(6);
   const brett = (b, h, t, x, y, zz, dreh = 0) => {
@@ -191,7 +191,7 @@ export function baueLandschaft(platz) {
       const s = (nadel ? 9 : 7) * (0.6 + z() * 0.75) * (art === 'meer' ? 0.6 : 1);
       baeume[(nadel ? 0 : 2) + (z() > 0.5 ? 1 : 0)].push([x, y - 0.25, zz, s, z() * 6.28, 0.75 + z() * 0.4]);
     }
-    baeume.forEach((o, i) => o.length && land.add(pflanzen(i < 2 ? t.fichten[i] : t.laub[i - 2], o, i < 2 ? 0.55 : 1.1, i < 2 ? 1.25 : 1.1, 3)));
+    baeume.forEach((o, i) => o.length && land.add(pflanzen(i < 2 ? t.fichten[i] : t.laub[i - 2], o, i < 2 ? 0.68 : 1.15, i < 2 ? 1.3 : 1.05, 3)));
     for (let i = 0; i < 24000 && gras.length < 1500; i++) {
       const nah = i % 2 === 0;
       const x = (z() - 0.5) * (nah ? 34 : 120), zz = nah ? 6 - z() * 12 : 8 - z() * 75, y = H(x, zz);
@@ -204,7 +204,7 @@ export function baueLandschaft(platz) {
     const steinZahl = { teich: 40, fluss: 260, meer: 240 }[art];
     for (let i = 0; i < 9000 && felsen.length < steinZahl; i++) {
       const x = (z() - 0.5) * 130, zz = 12 - z() * 85, y = H(x, zz);
-      if (y < -0.5 || y > (art === 'meer' ? 3 : 0.5) || (Math.abs(x) < 1.6 && zz > -6)) continue;
+      if (y < -0.5 || y > (art === 'meer' ? 3 : 0.5) || (Math.abs(x) < 1.8 && zz > -9)) continue;
       const s = (0.12 + z() ** 4 * 1.2) * (art === 'meer' ? 1.7 : 1);
       felsen.push([x, y + s * 0.1, zz, s, z() * 6.28]);
     }
@@ -235,7 +235,7 @@ export function baueLandschaft(platz) {
   }
   if (art === 'teich') gruppe.add(berge(2, 190, 60, '#3d5638', false));
   if (art === 'fluss') gruppe.add(berge(7, 170, 75, '#33492f', false), berge(13, 330, 230, '#4b5c4c', true));
-  if (art === 'meer' && !hochsee) gruppe.add(berge(21, 420, 70, '#5d6a60', false).rotateY(1.1));
+  if (art === 'meer' && !hochsee) gruppe.add(berge(21, 420, 60, '#5d6a60', false));
 
   if (!aufBoot) gruppe.add(steg());
 

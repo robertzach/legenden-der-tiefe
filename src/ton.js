@@ -1,5 +1,6 @@
 // Geräusche, Umgebung und Musik. Startet erst nach dem ersten Tippen, das verlangen die Browser.
 import klaenge from './daten/klaenge.json' with { type: 'json' };
+import { verstaerkung } from './pegel.js';
 
 const alle = { ...klaenge.geraeusche, ...klaenge.umgebung, ...klaenge.musik };
 const datei = (name) => `${import.meta.env.BASE_URL}audio/${alle[name].platzhalter ?? `${name}.mp3`}`;
@@ -23,11 +24,16 @@ export class Ton {
     const K = window.AudioContext ?? window.webkitAudioContext;
     if (!K) return;
     const ctx = (this.ctx = new K());
+    // Fängt Spitzen ab, wenn mehrere Klänge zusammenkommen.
+    const ausgang = ctx.createDynamicsCompressor();
+    ausgang.threshold.value = -6;
+    ausgang.ratio.value = 20;
+    ausgang.connect(ctx.destination);
     this.kanal = Object.fromEntries(
       ['ton', 'musik'].map((k) => {
         const g = ctx.createGain();
         g.gain.value = this.an[k] ? 1 : 0;
-        g.connect(ctx.destination);
+        g.connect(ausgang);
         return [k, g];
       }),
     );
@@ -43,6 +49,14 @@ export class Ton {
         return r.arrayBuffer();
       })
       .then((b) => new Promise((ok, f) => this.ctx.decodeAudioData(b, ok, f)))
+      .then((b) => {
+        const faktor = name in klaenge.musik ? 1 : verstaerkung(b.getChannelData(0), b.sampleRate, alle[name].schleife);
+        for (let k = 0; faktor !== 1 && k < b.numberOfChannels; k++) {
+          const w = b.getChannelData(k);
+          for (let i = 0; i < w.length; i++) w[i] *= faktor;
+        }
+        return b;
+      })
       .catch((e) => {
         // Ohne Klang weiterspielen, beim nächsten Mal neu versuchen.
         console.warn('Klang nicht geladen', e);

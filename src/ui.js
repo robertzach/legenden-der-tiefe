@@ -20,6 +20,7 @@ export function el(art, eigenschaften = {}, ...kinder) {
 const kg = (w) => `${w.toLocaleString('de-AT', { maximumFractionDigits: w < 10 ? 2 : w < 100 ? 1 : 0 })} kg`;
 const zahl = (n) => n.toLocaleString('de-AT');
 const KATEGORIEN = { koeder: 'Köder', rute: 'Ruten', schnur: 'Schnüre', rolle: 'Rollen', zubehoer: 'Zubehör', boot: 'Boote' };
+const von = () => el('p.von', {}, 'produced by David and Benedikt Zach');
 const betrag = (n) => el('span.betrag', {}, symbol('muenze'), zahl(n));
 
 export class UI {
@@ -35,7 +36,7 @@ export class UI {
 
   ladebild() {
     const balken = el('.ladebalken', {}, el('i'));
-    this.wurzel.replaceChildren(el('.start', {}, el('h1', {}, 'Legenden der Tiefe'), balken));
+    this.wurzel.replaceChildren(el('.start', {}, el('h1', {}, 'Legenden der Tiefe'), von(), balken));
     return (q) => (balken.firstChild.style.width = `${q * 100}%`);
   }
 
@@ -50,7 +51,7 @@ export class UI {
     const liste = speicher.profile;
     const zeigeListe = () => {
       this.wurzel.replaceChildren(
-        el('.start', {}, el('h1', {}, 'Legenden der Tiefe'), el('p', {}, 'Wer angelt heute?'),
+        el('.start', {}, el('h1', {}, 'Legenden der Tiefe'), von(), el('p', {}, 'Wer angelt heute?'),
           el('.profile', {},
             liste.map((p) =>
               el('.profil', {},
@@ -82,7 +83,7 @@ export class UI {
         },
       }, feld, el('button.gross.haupt', {}, 'Los geht’s'));
       form.lastChild.type = 'submit';
-      this.wurzel.replaceChildren(el('.start', {}, el('h1', {}, 'Wie heißt du?'), form, hinweis, liste.length ? el('button.gross', { onclick: zeigeListe }, 'Zurück') : null));
+      this.wurzel.replaceChildren(el('.start', {}, el('h1', {}, 'Wie heißt du?'), form, hinweis, liste.length ? el('button.gross', { onclick: zeigeListe }, 'Zurück') : von()));
       feld.focus();
     };
     liste.length ? zeigeListe() : zeigeNeu();

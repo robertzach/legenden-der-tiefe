@@ -144,6 +144,10 @@ function berge(saat, weit, hoch, farbe, schnee) {
   return new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: THREE.DoubleSide }));
 }
 
+/** Oberkante des Stegs und seiner Pfosten, daneben -Infinity. */
+export const stegKante = (x, z) =>
+  [1.04, -2.38, -5.57].some((p) => Math.hypot(Math.abs(x) - 0.85, z - p) < 0.16) ? 0.84 : Math.abs(x) < 1.02 && z > -5.95 && z < 2 ? 0.55 : -Infinity;
+
 export function steg(laenge = 7.6, breite = 1.7) {
   const teile = [];
   const z = zufallVon(6);

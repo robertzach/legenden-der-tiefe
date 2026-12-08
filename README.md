@@ -48,4 +48,8 @@ Reine statische Seite. Vercel erkennt Vite von selbst: Build `npm run build`, Au
 - **Köder** kauft man einmal und behält sie.
 - **Boote** öffnen eigene Plätze: Ruderboot (Teichmitte, Flussmitte), Motorboot (Riff), Hochseeboot (Hochsee).
 - **Falsche Rute:** Der Fisch beißt trotzdem, die Schnur reißt fast sicher, und das Spiel nennt die richtige Rute.
+- **Unterwasserbild:** Es erscheint 2,6 Sekunden vor dem Biss (`unterwasserSekunden` in der Konfiguration), damit man den
+  Fisch kommen sieht und trotzdem rechtzeitig anschlagen kann.
+- **Boot:** Der Fisch zieht es im Kampf, schwere Fische schneller. In der Nähe des Ufers schwimmt er einen Bogen. Das Boot
+  bleibt danach dort, wo es ist.
 - **Auflösung** sinkt von selbst, wenn ein Handy unter 27 Bilder pro Sekunde fällt.

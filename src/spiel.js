@@ -152,6 +152,7 @@ export class Spiel {
     else if (this.phase === 'biss' && (this.uhr -= dt) <= 0) {
       this.ui.meldung('Zu spät, der Fisch ist weg.', 2);
       welt.versunken = 0;
+      welt.unterwasser.entkommen();
       this.#warten();
     } else if (this.phase === 'kampf') this.#kampfSchritt(dt);
     welt.schritt(dt, { stunde: this.stunde, wolken: this.wolken, regen: this.regen });
@@ -163,6 +164,7 @@ export class Spiel {
     this.biss = r.naechsterBiss({ platz: g.platz, koeder: g.koeder, stunde: this.stunde, wetter: this.wetter });
     this.uhr = this.biss?.warten ?? konfig.biss.ohneInteresseSekunden;
     this.zupfUhr = this.uhr * (0.35 + Math.random() * 0.25);
+    this.naht = false;
     this.setze('warten');
   }
 
@@ -173,6 +175,10 @@ export class Spiel {
       this.zupfUhr = 0;
       this.welt.zupfen(0.3);
     }
+    if (this.biss && !this.naht && this.uhr < konfig.biss.unterwasserSekunden) {
+      this.naht = true;
+      this.welt.fischNaht(this.biss.fisch, this.biss.kg, this.profil.gewaehlt.koeder, this.uhr);
+    }
     if (this.uhr > 0) return;
     if (!this.biss) {
       this.ui.meldung('Den Köder mag hier keiner. Nimm einen anderen!', 4);
@@ -182,6 +188,7 @@ export class Spiel {
     }
     this.uhr = r.anschlagZeit(this.biss.fisch);
     this.welt.zupfen(1);
+    this.welt.unterwasser.zugebissen();
     this.welt.spritzen(this.welt.ziel, 18, 0.7);
     this.ton.spiele('biss');
     navigator.vibrate?.([60, 40, 90]);

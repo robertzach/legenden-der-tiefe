@@ -1,6 +1,6 @@
 {
   "tag": { "dauerSekunden": 480, "startStunde": 7, "wetterSekunden": [80, 160] },
-  "biss": { "warteSekunden": [3, 8], "anschlagSekunden": 2.2, "anschlagSekundenSelten": 1.3, "ohneInteresseSekunden": 9 },
+  "biss": { "warteSekunden": [3, 8], "unterwasserSekunden": 2.6, "anschlagSekunden": 2.2, "anschlagSekundenSelten": 1.3, "ohneInteresseSekunden": 9 },
   "kampf": {
     "wurfweite": [13, 26],
     "kurbelTempo": 4.6,

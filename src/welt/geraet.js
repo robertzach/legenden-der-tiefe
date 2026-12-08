@@ -308,6 +308,13 @@ export function boot(id) {
     g.userData.heck = heck;
   }
   g.userData.hoehe = H;
+  /** Oberkante von Bordwand und Reling an einer Stelle, daneben -Infinity. Darüber läuft die Schnur. */
+  g.userData.oberkante = (x, z) => {
+    const t = (z - bug + 0.35) / L;
+    if (t < 0 || t > 1 || Math.abs(x) > breite(t) + 0.05) return -Infinity;
+    return bord(t) + (holz ? 0.03 : gross ? 0.52 : 0.26);
+  };
+  g.userData.bug = bug;
   return g;
 }
 

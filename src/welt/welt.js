@@ -1,15 +1,21 @@
 // Verbindet Himmel, Landschaft, Wasser, Rute und Fisch zur sichtbaren Welt.
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { lenken, schnurHoehen, wasserweite, ziehen, zugkraft } from '../bewegung.js';
 import { platzNachId, fische, konfig, laengeCm } from '../regeln.js';
 import { entsorgen, fischModell } from './fisch.js';
 import * as geraet from './geraet.js';
 import { Himmel } from './himmel.js';
-import { baueLandschaft, landschaftEntsorgen } from './landschaft.js';
+import { baueLandschaft, landschaftEntsorgen, stegKante } from './landschaft.js';
+import { Unterwasser } from './unterwasser.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const daempfen = THREE.MathUtils.damp;
 const AUGE = { null: 2.05, ruderboot: 1.35, motorboot: 1.85, hochseeboot: 2.75 };
+// So nah kommt der Fisch heran: immer vor dem Ende des Stegs oder vor dem Bug.
+const NAH = { null: 7.8, ruderboot: 4, motorboot: 4.8, hochseeboot: 6.5 };
+const ZIEHRADIUS = { 'teich-mitte': 10, 'fluss-mitte': 9, 'meer-riff': 18, 'meer-hochsee': 25 };
+const PUNKTE = 49;
 
 export class Welt {
   constructor(leinwand) {
@@ -30,7 +36,7 @@ export class Welt {
     this.pose.visible = false;
     this.szene.add(this.pose);
     this.schnur = new THREE.Line(
-      new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(25 * 3), 3)),
+      new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(PUNKTE * 3), 3)),
       new THREE.LineBasicMaterial({ color: '#f0f3ee', transparent: true, opacity: 0.75 }),
     );
     this.schnur.frustumCulled = false;
@@ -38,9 +44,12 @@ export class Welt {
     this.#tropfen();
     this.#regenBauen();
 
+    this.unterwasser = new Unterwasser(this.spiegelraum);
+
     this.zeit = 0;
-    this.blick = V(0, 0, -16);
-    this.ziel = V(0, 0, -16); // wo Pose oder Fisch ist
+    this.lage = { x: 0, z: 0, w: 0, v: 0 }; // wo der Spieler ist und wohin der Bug zeigt
+    this.blick = V(0, 0, -16); // vom Spieler aus gesehen
+    this.ziel = V(0, 0, -16); // wo Pose oder Fisch ist, in der Welt
     this.rutenHaltung = { x: 0.1, y: 0.12, biegung: 0.03, seite: 0 };
     this.soll = { x: 0.1, y: 0.12, biegung: 0.03, seite: 0 };
     this.sprung = null;
@@ -75,6 +84,7 @@ export class Welt {
       this.boot = null;
     }
     this.platz = platzNachId[platzId];
+    Object.assign(this.lage, { x: 0, z: 0, w: 0, v: 0 });
     this.land = baueLandschaft(this.platz);
     this.land.wasser.spiegelTakt = [2, 2, 3, 4][this.stufe];
     this.szene.add(this.land.gruppe);
@@ -83,6 +93,7 @@ export class Welt {
       if (this.boot.userData.heck) this.boot.userData.heck.visible = false;
       this.szene.add(this.boot);
     }
+    this.unterwasser.vorbereiten(this.renderer, this.platz, this.szene, this.kamera);
     this.einholen();
   }
 
@@ -99,12 +110,27 @@ export class Welt {
     this.schnur.material.color.set(konfig.ausruestung.schnur.find((s) => s.id === schnur).farbe);
   }
 
+  // --- Umrechnen zwischen Spieler und Welt ---
+
+  inWelt(x, z, ziel = V()) {
+    const { lage: l } = this, c = Math.cos(l.w), s = Math.sin(l.w);
+    return ziel.set(l.x + x * c - z * s, 0, l.z + x * s + z * c);
+  }
+
+  vomSpieler(p) {
+    const { lage: l } = this, c = Math.cos(l.w), s = Math.sin(l.w), x = p.x - l.x, z = p.z - l.z;
+    return V(x * c + z * s, p.y, -x * s + z * c);
+  }
+
+  #tief = (x, z) => this.land.hoehe(x, z) < -0.9;
+
   // --- Ablauf des Angelns ---
 
   /** Wirft zur Seite `seite` (-1..1) in `weite` Metern. Liefert die Flugdauer. */
   werfen(weite, seite) {
-    const w = seite * 0.42;
-    this.ziel.set(Math.sin(w) * weite, 0, -Math.cos(w) * weite);
+    const w = seite * 0.42, { lage } = this;
+    const d = this.platz.boot ? wasserweite(lage.x, lage.z, lage.w + w, NAH[this.platz.boot] + 2, weite, this.#tief) : weite;
+    this.inWelt(Math.sin(w) * d, -Math.cos(w) * d, this.ziel);
     this.wurf = { t: 0, dauer: 1.15, von: null };
     this.ausgeworfen = true;
     this.pose.visible = false;
@@ -117,38 +143,56 @@ export class Welt {
     this.land.wasser.ring(this.pose.position.x, this.pose.position.z, 0.35 + staerke * 0.8);
   }
 
-  spritzen(ort, menge = 30, wucht = 1) {
+  spritzen(ort, menge = 30, wucht = 1, ring = true) {
     const t = this.tropfen, p = t.geometry.attributes.position;
     for (let i = 0; i < menge; i++) {
       const k = t.userData.naechster++ % p.count, w = Math.random() * 6.28, s = Math.random() * wucht;
       p.setXYZ(k, ort.x + Math.cos(w) * 0.1, 0.02, ort.z + Math.sin(w) * 0.1);
       t.userData.v[k].set(Math.cos(w) * s * 1.3, (1.2 + Math.random() * 2.6) * wucht, Math.sin(w) * s * 1.3);
     }
-    this.land.wasser.ring(ort.x, ort.z, 0.5 + wucht * 0.6);
+    if (ring) this.land.wasser.ring(ort.x, ort.z, 0.5 + wucht * 0.6);
   }
 
   kampfStart(fisch, kg) {
+    const modell = this.unterwasser.uebergeben();
     this.#fischWeg();
-    this.fisch = fischModell(fisch);
+    this.fisch = modell ?? fischModell(fisch);
+    this.fisch.rotation.set(0, 0, 0);
+    this.fischKg = kg;
     this.fisch.userData.laenge = laengeCm(fisch, kg) / 100;
     this.fisch.userData.springt = fisch.aussehen.springt;
     this.fisch.scale.setScalar(Math.max(0.55, this.fisch.userData.laenge));
     this.szene.add(this.fisch);
-    this.kampfWinkel = Math.atan2(this.ziel.x, -this.ziel.z);
-    this.kampfWeite = Math.hypot(this.ziel.x, this.ziel.z);
+    const { lage } = this;
+    this.kampfWinkel = Math.atan2(this.ziel.x - lage.x, lage.z - this.ziel.z);
+    this.kampfWeite = Math.hypot(this.ziel.x - lage.x, this.ziel.z - lage.z);
     this.pose.visible = false;
     this.sprung = null;
     this.kaempft = true;
     this.schwimmZeit = 0;
+    this.fischWeite = this.kampfWeite;
+  }
+
+  /** Zeigt unter Wasser, wie der Fisch in `dauer` Sekunden zum Köder kommt. */
+  fischNaht(fisch, kg, koederId, dauer) {
+    this.unterwasser.start({ fisch, modell: fischModell(fisch), laenge: laengeCm(fisch, kg) / 100, koederId, dauer });
   }
 
   kampfBild(dt, kampf, kurbelt) {
     const anteil = kampf.distanz / kampf.start;
     this.schwimmZeit += dt * (kampf.flucht ? 1.9 : 0.8);
-    const weite = daempfen(Math.hypot(this.ziel.x, this.ziel.z), 2.4 + (this.kampfWeite - 2.4) * Math.min(1.35, anteil), 5, dt);
+    const { lage, platz } = this;
+    if (platz.boot) {
+      this.kampfWinkel = lenken(this.kampfWinkel, lage, ZIEHRADIUS[platz.id], dt);
+      ziehen(lage, this.kampfWinkel, zugkraft(this.fischKg, platz.boot, kampf.flucht, kampf.spannung), this.#tief, dt);
+    }
     const w = this.kampfWinkel + Math.sin(this.schwimmZeit * 0.9) * 0.34 * Math.min(1, anteil + 0.25) + Math.sin(this.schwimmZeit * 0.37) * 0.15;
+    const nah = NAH[platz.boot] + (platz.boot ? this.fisch.userData.laenge * 0.4 : 0);
+    const soll = wasserweite(lage.x, lage.z, w, nah, nah + Math.max(0, this.kampfWeite - nah) * Math.min(1.35, anteil), this.#tief);
+    const sanft = daempfen(this.fischWeite, soll, 5, dt);
+    const weite = (this.fischWeite = wasserweite(lage.x, lage.z, w, Math.min(nah, sanft), sanft, (x, z) => this.land.hoehe(x, z) < -0.25));
     const alt = this.ziel.clone();
-    this.ziel.set(Math.sin(w) * weite, 0, -Math.cos(w) * weite);
+    this.ziel.set(lage.x + Math.sin(w) * weite, 0, lage.z - Math.cos(w) * weite);
     // Kleine Fische in der Ferne größer zeichnen, sonst sieht man sie am Handy nicht.
     const f = this.fisch;
     f.scale.setScalar(Math.max(0.6, f.userData.laenge) * (1 + (Math.max(0, weite - 3) * 0.07) / Math.max(1, f.userData.laenge)));
@@ -180,7 +224,7 @@ export class Welt {
     f.position.set(this.ziel.x, y, this.ziel.z);
     if (!this.sprung && Math.random() < dt * (kampf.flucht ? 9 : 2.5)) this.spritzen(this.ziel, kampf.flucht ? 16 : 6, 0.5 + Math.min(1, l * 0.25));
     this.soll.biegung = 0.12 + kampf.spannung * 0.75;
-    this.soll.seite = THREE.MathUtils.clamp(this.ziel.x / weite, -0.5, 0.5) * kampf.spannung;
+    this.soll.seite = THREE.MathUtils.clamp(this.vomSpieler(this.ziel).x / weite, -0.5, 0.5) * kampf.spannung;
     this.soll.x = 0.2;
     this.soll.y = 0.5 + (kurbelt ? 0.06 : -0.05);
     if (kurbelt) this.rute.drehen(dt * 13);
@@ -205,11 +249,12 @@ export class Welt {
   }
 
   einholen() {
+    this.unterwasser.weg();
     this.#fischWeg();
     this.ausgeworfen = false;
     this.pose.visible = false;
     this.wurf = null;
-    this.ziel.set(0, 0, -16);
+    this.inWelt(0, -16, this.ziel);
     this.ruhig();
   }
 
@@ -236,19 +281,41 @@ export class Welt {
 
     // Kamera: schaut sanft zu Pose oder Fisch, schaukelt im Boot mit
     const auge = AUGE[this.platz.boot];
-    const h = this.platz.boot ? land.wasser.hoehe(0, 0, this.zeit) : 0;
-    const kipp = this.platz.boot ? land.wasser.hoehe(0, -1.5, this.zeit) - land.wasser.hoehe(0, 1.5, this.zeit) : 0;
-    const roll = this.platz.boot ? land.wasser.hoehe(1.5, 0, this.zeit) - land.wasser.hoehe(-1.5, 0, this.zeit) : 0;
+    const { lage } = this;
+    let h = 0, kipp = 0, roll = 0;
     if (this.boot) {
-      this.boot.position.y = h * 0.7;
-      this.boot.rotation.set(kipp * 0.22, 0, roll * 0.22);
+      if (!this.kaempft) {
+        // Nach dem Kampf gleitet das Boot aus
+        lage.v = daempfen(lage.v, 0, 1.2, dt);
+        const x = lage.x + Math.sin(lage.w) * lage.v * dt, z = lage.z - Math.cos(lage.w) * lage.v * dt;
+        if (!this.ausgeworfen && this.#tief(x, z)) Object.assign(lage, { x, z });
+      }
+      const welle = (x, z) => {
+        const p = this.inWelt(x, z);
+        return land.wasser.hoehe(p.x, p.z, this.zeit);
+      };
+      h = welle(0, 0);
+      kipp = welle(0, -1.5) - welle(0, 1.5);
+      roll = welle(1.5, 0) - welle(-1.5, 0);
+      // Der Zug drückt den Bug nach unten und legt das Boot zum Fisch
+      this.zug = daempfen(this.zug ?? 0, this.kaempft ? lage.v : 0, 2.5, dt);
+      const quer = this.kaempft ? THREE.MathUtils.clamp(this.vomSpieler(this.ziel).x / 10, -1, 1) : 0;
+      this.neigung = daempfen(this.neigung ?? 0, quer * this.zug * 0.035, 2, dt);
+      this.boot.position.set(lage.x, h * 0.7, lage.z);
+      this.boot.rotation.set(kipp * 0.22 - this.zug * 0.018, -lage.w, roll * 0.22 - this.neigung, 'YXZ');
+      this.#bugwelle(dt);
     }
-    this.blick.lerp(this.ziel, 1 - Math.exp(-2.2 * dt));
-    kamera.position.set(0, auge + h * 0.75 + Math.sin(this.zeit * 1.1) * 0.006, this.platz.boot ? 0.35 : -0.9);
+    if (!this.ausgeworfen) this.inWelt(0, -16, this.ziel);
+    this.blick.lerp(this.vomSpieler(this.ziel), 1 - Math.exp(-2.2 * dt));
+    this.inWelt(0, this.boot ? 0.35 : -0.9, kamera.position);
+    kamera.position.y = auge + h * 0.75 + Math.sin(this.zeit * 1.1) * 0.006;
     const weit = Math.hypot(this.blick.x, this.blick.z);
-    kamera.rotation.y = -Math.atan2(this.blick.x, -this.blick.z) * (kamera.aspect > 1 ? 0.5 : 0.85);
+    kamera.rotation.y = -lage.w - Math.atan2(this.blick.x, -this.blick.z) * (kamera.aspect > 1 ? 0.5 : 0.85);
     kamera.rotation.x = -Math.atan2(auge, weit + 8) * (kamera.aspect > 1 ? 0.95 : 1.1) - 0.02 + kipp * 0.04;
-    kamera.rotation.z = roll * 0.05;
+    kamera.rotation.z = roll * 0.05 - (this.neigung ?? 0) * 0.5;
+    this.regenNetz.position.set(lage.x, 0, lage.z);
+    this.regenNetz.rotation.y = -lage.w;
+    this.unterwasser.schritt(dt, himmel);
 
     this.#ruteBild(dt);
     kamera.updateMatrixWorld();
@@ -256,6 +323,19 @@ export class Welt {
     this.#fischBild(dt);
     this.#schnurBild();
     this.#teilchen(dt, regen);
+  }
+
+  /** Spritzer und Wellen am Bug, solange der Fisch zieht. */
+  #bugwelle(dt) {
+    if (!this.kaempft || this.lage.v < 0.25) return;
+    const { bug } = this.boot.userData, v = this.lage.v;
+    this.bugUhr = (this.bugUhr ?? 0) - dt;
+    if (this.bugUhr <= 0) {
+      this.bugUhr = 0.9 / (0.6 + v);
+      const p = this.inWelt(0, bug);
+      this.land.wasser.ring(p.x, p.z, 0.5 + v * 0.5);
+    }
+    if (Math.random() < dt * 14 * v) this.spritzen(this.inWelt((Math.random() < 0.5 ? -1 : 1) * (0.35 + Math.random() * 0.3), bug - 0.75 - v * 0.25), 4 + Math.round(v * 4), 0.25 + v * 0.22, false);
   }
 
   #ruteBild(dt) {
@@ -320,11 +400,13 @@ export class Welt {
     const a = this.rute.gruppe.localToWorld(this.rute.spitze.clone());
     const b = this.kaempft ? this.fisch.localToWorld(V(0.5, 0, 0)) : this.pose.position.clone().add(V(0, 0.1, 0));
     const durchhang = this.kaempft ? Math.max(0, 0.5 - this.rutenHaltung.biegung) * 0.6 : this.wurf?.t < 1 ? -0.4 : 0.9;
+    const kante = this.boot ? (x, z) => this.boot.userData.oberkante(x, z) + this.boot.position.y : stegKante;
+    const hoehen = schnurHoehen(this.vomSpieler(a), this.vomSpieler(b), durchhang, kante, PUNKTE - 1);
     const p = this.schnur.geometry.attributes.position;
-    for (let i = 0; i < 25; i++) {
-      const t = i / 24;
-      p.setXYZ(i, a.x + (b.x - a.x) * t, Math.max(a.y + (b.y - a.y) * t - Math.sin(t * Math.PI) * durchhang, t > 0.9 ? -1 : 0.015), a.z + (b.z - a.z) * t);
-    }
+    hoehen.forEach((y, i) => {
+      const t = i / (PUNKTE - 1);
+      p.setXYZ(i, a.x + (b.x - a.x) * t, Math.max(y, t > 0.9 ? -1 : 0.015), a.z + (b.z - a.z) * t);
+    });
     p.needsUpdate = true;
   }
 
@@ -357,7 +439,7 @@ export class Welt {
         depthWrite: false,
         uniforms: { zeit: { value: 0 }, staerke: { value: 0 }, farbe: { value: new THREE.Color() } },
         vertexShader: `uniform float zeit; varying float n; void main(){ vec3 p=position; float o=mod(float(gl_VertexID),2.0)*0.42;
-          p.y=mod(position.y-o-zeit*11.0,12.0)+o-0.5; p.x+=0.07*p.y; n=mod(float(gl_VertexID),2.0); gl_Position=projectionMatrix*viewMatrix*vec4(p,1.0); }`,
+          p.y=mod(position.y-o-zeit*11.0,12.0)+o-0.5; p.x+=0.07*p.y; n=mod(float(gl_VertexID),2.0); gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.0); }`,
         fragmentShader: `uniform float staerke; uniform vec3 farbe; varying float n; void main(){ gl_FragColor=vec4(farbe,staerke*(0.1+0.3*n));
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
@@ -387,6 +469,7 @@ export class Welt {
 
   zeichnen(dt) {
     this.renderer.render(this.szene, this.kamera);
+    this.unterwasser.zeichnen(this.renderer, innerWidth, innerHeight);
     // Bildrate messen und bei Bedarf die Auflösung senken
     const m = this.messung;
     if (dt > 0.2) return;

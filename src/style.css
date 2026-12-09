@@ -107,6 +107,19 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--gold); outl
 .verkaufen { background: #6a4a12; }
 .freilassen .symbol { color: #ffe08a; }
 
+/* Gehen und Umsehen */
+.joystick { position: absolute; left: calc(var(--rand) + 4px); bottom: calc(var(--unten) + 96px); width: 124px; height: 124px; border-radius: 50%; background: rgb(9 28 33 / 0.5); border: 3px solid rgb(243 241 231 / 0.35); display: grid; place-items: center; touch-action: none; pointer-events: auto; }
+.joystick i { width: 56px; height: 56px; border-radius: 50%; background: rgb(243 241 231 / 0.85); box-shadow: 0 2px 8px rgb(0 0 0 / 0.35); transition: transform 0.12s; }
+.joystick:active i { transition: none; }
+.hilfe { position: absolute; left: var(--rand); bottom: calc(var(--unten) + 92px); display: grid; gap: 6px; padding: 10px 14px; border-radius: 14px; background: var(--tafel); font-size: 17px; white-space: nowrap; color: var(--leise); }
+.hilfe span { display: flex; align-items: center; gap: 5px; }
+.hilfe kbd { min-width: 26px; padding: 1px 7px; border-radius: 6px; border: 2px solid rgb(243 241 231 / 0.4); border-bottom-width: 4px; font: inherit; font-weight: 700; color: var(--hell); text-align: center; }
+.hilfe b { color: var(--hell); }
+.hud:not([data-phase='bereit']) .joystick, [data-ort='boot'] .joystick, .hud:not([data-phase='bereit']) .hilfe { display: none; }
+@media (hover: hover) and (pointer: fine) { .joystick { display: none; } }
+@media not ((hover: hover) and (pointer: fine)) { .hilfe { display: none; } }
+@media (max-height: 420px) { .hilfe span:last-child { display: none; } }
+
 /* Fenster */
 .fenster { position: absolute; inset: 0; display: flex; flex-direction: column; background: rgb(8 25 30 / 0.96); }
 .fenster header { display: flex; align-items: center; gap: 18px; padding: var(--oben) var(--rand) 8px; }
@@ -165,6 +178,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--gold); outl
   .oben { flex-wrap: wrap; }
   .landkarte { grid-template-columns: 1fr; }
   .tasten { display: grid; grid-template-columns: 1fr 1fr; }
+  .joystick { bottom: calc(var(--unten) + 182px); }
   .ergebnis { top: auto; bottom: var(--unten); left: var(--rand); width: auto; transform: none; }
   .meldung { top: calc(var(--oben) + 118px); width: max-content; }
 }
@@ -172,6 +186,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--gold); outl
   .aktion { width: 116px; height: 116px; }
   .ergebnis { padding: 12px; gap: 6px; }
   .platte { width: 68px; height: 68px; }
+  .joystick { width: 108px; height: 108px; bottom: calc(var(--unten) + 84px); }
 }
 @media (prefers-reduced-motion: reduce) {
   [data-phase='biss'] .aktion { animation: none; }

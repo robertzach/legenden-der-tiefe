@@ -61,12 +61,38 @@ export function lenken(winkel, boot, radius, dt) {
   return winkel + kurz(Math.atan2(-boot.x, boot.z) - winkel) * (1 - Math.exp(-(weit - 0.5) * 0.7 * dt));
 }
 
-/** Größte Entfernung bis `weite`, die von (x, z) aus in Richtung `winkel` noch im Wasser liegt. */
+/**
+ * Wie weit es von (x, z) in Richtung `winkel` ins Wasser geht: ab dem ersten freien Punkt hinter `min`
+ * bis höchstens `weite`. Liegt dort gar kein Wasser, kommt `min` zurück.
+ */
 export function wasserweite(x, z, winkel, min, weite, frei) {
-  let gut = min;
-  for (let d = min; d <= weite; d += 0.5) {
-    if (!frei(x + Math.sin(winkel) * d, z - Math.cos(winkel) * d)) return gut;
+  const ist = (d) => frei(x + Math.sin(winkel) * d, z - Math.cos(winkel) * d);
+  let d = min;
+  while (d <= weite && !ist(d)) d += 0.5;
+  if (d > weite) return ist(weite) ? weite : min;
+  let gut = d;
+  for (d += 0.5; d <= weite; d += 0.5) {
+    if (!ist(d)) return gut;
     gut = d;
   }
-  return weite;
+  return ist(weite) ? weite : gut;
+}
+
+/**
+ * Gehen am Ufer: vor (-1..1) geht in Blickrichtung, dreh (-1..1) dreht. darf(x, z) sagt, ob man dort stehen kann.
+ * Wo es nicht weitergeht, rutscht man an der Kante entlang.
+ */
+export function gehen(lage, { vor = 0, dreh = 0 }, dt, darf) {
+  lage.w += dreh * 1.9 * dt;
+  const s = vor * (vor > 0 ? 1.8 : 1.1) * dt;
+  if (!s) return false;
+  const dx = Math.sin(lage.w) * s, dz = -Math.cos(lage.w) * s;
+  for (const [x, z] of [[dx, dz], [dx, 0], [0, dz]]) {
+    if ((x || z) && darf(lage.x + x, lage.z + z)) {
+      lage.x += x;
+      lage.z += z;
+      return true;
+    }
+  }
+  return false;
 }

@@ -148,6 +148,123 @@ function berge(saat, weit, hoch, farbe, schnee) {
 export const stegKante = (x, z) =>
   [1.04, -2.38, -5.57].some((p) => Math.hypot(Math.abs(x) - 0.85, z - p) < 0.16) ? 0.84 : Math.abs(x) < 1.02 && z > -5.95 && z < 2 ? 0.55 : -Infinity;
 
+/** Auf den Brettern des Stegs (ohne Pfosten). */
+export const aufSteg = (x, z, rand = 0) => Math.abs(x) < 0.85 + rand && z > -5.9 - rand && z < 1.9 + rand;
+
+// --- Dinge am Ufer, zwischen denen man herumgeht ---
+
+const holz = (farbe, bretter = 1) => new THREE.MeshStandardMaterial({ map: holzTextur(farbe, bretter), roughness: 0.85 });
+const kasten = (m, b, h, t, x, y, z) => {
+  const n = new THREE.Mesh(new THREE.BoxGeometry(b, h, t), m);
+  n.position.set(x, y, z);
+  return n;
+};
+
+function bank() {
+  const g = new THREE.Group(), m = holz([142, 104, 66]), fuss = new THREE.MeshStandardMaterial({ color: '#2b2a27', roughness: 0.6, metalness: 0.5 });
+  for (const z of [-0.12, 0, 0.12]) g.add(kasten(m, 1.6, 0.04, 0.11, 0, 0.45, z));
+  for (const y of [0.62, 0.76]) {
+    const b = kasten(m, 1.6, 0.1, 0.035, 0, y, 0.22);
+    b.rotation.x = -0.15;
+    g.add(b);
+  }
+  for (const x of [-0.66, 0.66]) {
+    g.add(kasten(fuss, 0.05, 0.45, 0.4, x, 0.22, 0.02));
+    const l = kasten(fuss, 0.05, 0.42, 0.05, x, 0.66, 0.2);
+    l.rotation.x = -0.15;
+    g.add(l);
+  }
+  return g;
+}
+
+function kiste() {
+  const g = new THREE.Group(), m = new THREE.MeshStandardMaterial({ color: '#3d5a3a', roughness: 0.45 }), griff = new THREE.MeshStandardMaterial({ color: '#d8d2c0', roughness: 0.4 });
+  g.add(kasten(m, 0.55, 0.26, 0.3, 0, 0.13, 0), kasten(new THREE.MeshStandardMaterial({ color: '#2f4a2d', roughness: 0.45 }), 0.57, 0.06, 0.32, 0, 0.29, 0));
+  const b = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.012, 6, 16, Math.PI), griff);
+  b.position.y = 0.32;
+  g.add(b, kasten(griff, 0.06, 0.05, 0.02, 0, 0.21, 0.16));
+  return g;
+}
+
+function stamm(laenge = 4.2) {
+  const g = new THREE.Group(), rinde = holz([92, 70, 52], 0), schnitt = new THREE.MeshStandardMaterial({ color: '#b69468', roughness: 0.9 });
+  rinde.map.repeat.set(3, 1);
+  const s = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.3, laenge, 14, 1, true).rotateZ(Math.PI / 2), rinde);
+  s.position.y = 0.24;
+  g.add(s);
+  for (const x of [-1, 1]) {
+    const e = new THREE.Mesh(new THREE.CircleGeometry(x < 0 ? 0.3 : 0.24, 14).rotateY((x * Math.PI) / 2), schnitt);
+    e.position.set((x * laenge) / 2, 0.24, 0);
+    g.add(e);
+  }
+  for (const [x, w, l] of [[-0.6, 1.25, 0.8], [0.9, -1.15, 0.6]]) {
+    const a = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.07, l, 7), rinde);
+    a.position.set(x - Math.sin(w) * l * 0.4, 0.36 + Math.cos(w) * l * 0.4, 0.08);
+    a.rotation.set(0.3, 0, w);
+    g.add(a);
+  }
+  return g;
+}
+
+function feuerstelle() {
+  const g = new THREE.Group(), st = new THREE.MeshStandardMaterial({ map: texturen().stein, roughness: 0.9 });
+  const k = new THREE.IcosahedronGeometry(0.13, 1);
+  for (let i = 0; i < 10; i++) {
+    const w = (i / 10) * 6.28, n = new THREE.Mesh(k, st);
+    n.position.set(Math.cos(w) * 0.5, 0.06, Math.sin(w) * 0.5);
+    n.scale.set(1, 0.75, 1.2);
+    n.rotation.y = w;
+    g.add(n);
+  }
+  const asche = new THREE.Mesh(new THREE.CircleGeometry(0.42, 16).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#2a2622', roughness: 1 }));
+  asche.position.y = 0.02;
+  const kohle = new THREE.MeshStandardMaterial({ color: '#1d1714', roughness: 0.9 });
+  g.add(asche);
+  for (let i = 0; i < 4; i++) {
+    const s = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 0.6, 7), kohle);
+    s.position.set(0, 0.17, 0);
+    s.rotation.set(0.95, (i / 4) * 6.28, 0, 'YXZ');
+    g.add(s);
+  }
+  return g;
+}
+
+function treibholz() {
+  const p = [[-1.3, 0.1, 0.1], [-0.5, 0.16, -0.1], [0.3, 0.13, 0.05], [1.2, 0.08, -0.15]].map(([x, y, z]) => new THREE.Vector3(x, y, z));
+  const g = new THREE.Group(), m = holz([170, 160, 140], 0);
+  g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(p), 20, 0.12, 9), m));
+  const ast = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.06, 0.8, 6), m);
+  ast.position.set(0.2, 0.35, 0.1);
+  ast.rotation.z = -0.9;
+  g.add(ast);
+  return g;
+}
+
+function rettungsring() {
+  const g = new THREE.Group(), pfahl = holz([120, 92, 64], 0);
+  g.add(kasten(pfahl, 0.12, 1.5, 0.12, 0, 0.75, 0));
+  const c = document.createElement('canvas');
+  c.width = 64;
+  c.height = 8;
+  const x = c.getContext('2d');
+  for (let i = 0; i < 8; i++) {
+    x.fillStyle = i % 2 ? '#f4f1ea' : '#e2471c';
+    x.fillRect(i * 8, 0, 8, 8);
+  }
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.08, 10, 32), new THREE.MeshStandardMaterial({ map: new THREE.CanvasTexture(c), roughness: 0.5 }));
+  ring.material.map.colorSpace = THREE.SRGBColorSpace;
+  ring.position.set(0, 1.05, 0.11);
+  g.add(ring);
+  return g;
+}
+
+// Wo was steht: Wunschort vor dem Spieler (x, z), Drehung, Radius zum Anstoßen
+const DINGE = {
+  teich: [[bank, -3.6, 3.2, 0.5, 0.85], [kiste, 1.9, 2.6, -0.3, 0.4]],
+  fluss: [[stamm, -5.5, 2.4, 0.3, 0], [feuerstelle, 4.2, 4.4, 0, 0.7]],
+  meer: [[treibholz, -4.5, 3.6, 0.4, 0], [rettungsring, 2.4, 2.4, 0.2, 0.3]],
+};
+
 export function steg(laenge = 7.6, breite = 1.7) {
   const teile = [];
   const z = zufallVon(6);
@@ -179,6 +296,7 @@ export function baueLandschaft(platz) {
   const hoehe = (x, z) => (hochsee ? -6 : HOEHEN[art](x - weg[0], z - weg[1]));
   const z = zufallVon(art.length * 31 + (aufBoot ? 5 : 1));
 
+  const steinHindernisse = [];
   if (!hochsee) {
     const g = gelaende(art, HOEHEN[art]);
     const land = new THREE.Group();
@@ -196,9 +314,9 @@ export function baueLandschaft(platz) {
       baeume[(nadel ? 0 : 2) + (z() > 0.5 ? 1 : 0)].push([x, y - 0.25, zz, s, z() * 6.28, 0.75 + z() * 0.4]);
     }
     baeume.forEach((o, i) => o.length && land.add(pflanzen(i < 2 ? t.fichten[i] : t.laub[i - 2], o, i < 2 ? 0.68 : 1.15, i < 2 ? 1.3 : 1.05, 3)));
-    for (let i = 0; i < 24000 && gras.length < 1500; i++) {
+    for (let i = 0; i < 30000 && gras.length < 2300; i++) {
       const nah = i % 2 === 0;
-      const x = (z() - 0.5) * (nah ? 34 : 120), zz = nah ? 6 - z() * 12 : 8 - z() * 75, y = H(x, zz);
+      const x = (z() - 0.5) * (nah ? 36 : 120), zz = nah ? 15 - z() * 21 : 8 - z() * 75, y = H(x, zz);
       if (art !== 'meer' && y > -0.45 && y < 0.16 && Math.abs(x) > 2.6 && halme.length < 420 && fbm(x * 0.12 + 5, zz * 0.12 + 5, 2) > (art === 'teich' ? 0.43 : 0.56))
         halme.push([x, y - 0.1, zz, 1.3 + z() * 0.9, z() * 6.28, 0.8 + z() * 0.4]);
       else if (y > 0.3 && y < 5 && Math.hypot(x, zz) > 1.6) gras.push([x, y - 0.04, zz, 0.35 + z() * 0.45, z() * 6.28, 0.75 + z() * 0.4]);
@@ -213,6 +331,7 @@ export function baueLandschaft(platz) {
       felsen.push([x, y + s * 0.1, zz, s, z() * 6.28]);
     }
     land.add(steine(felsen, art.length));
+    for (const [x, , zz, s] of felsen) if (s > 0.25 && Math.hypot(x, zz) < 20) steinHindernisse.push({ x: x + weg[0], z: zz + weg[1], r: s * 1.05 });
     if (art === 'teich') {
       const o = new THREE.Object3D(), orte = [];
       for (let i = 0; i < 4000 && orte.length < 130; i++) {
@@ -241,7 +360,33 @@ export function baueLandschaft(platz) {
   if (art === 'fluss') gruppe.add(berge(7, 170, 75, '#33492f', false), berge(13, 330, 230, '#4b5c4c', true));
   if (art === 'meer' && !hochsee) gruppe.add(berge(21, 420, 60, '#5d6a60', false));
 
-  if (!aufBoot) gruppe.add(steg());
+  const hindernisse = [...steinHindernisse];
+  if (!aufBoot) {
+    gruppe.add(steg());
+    const H = HOEHEN[art];
+    for (const [bau, wx, wz, dreh, radius] of DINGE[art]) {
+      // Nächste trockene, flache Stelle beim Wunschort
+      let bester = null;
+      for (let i = 0; i < 200; i++) {
+        const w = i * 2.4, d = Math.sqrt(i) * 0.25, x = wx + Math.cos(w) * d, zz = wz + Math.sin(w) * d, y = H(x, zz);
+        const steil = Math.hypot(H(x + 0.6, zz) - y, H(x, zz + 0.6) - y);
+        if (y > 0.25 && y < 2.2 && steil < 0.3 && !aufSteg(x, zz, 0.8)) {
+          bester = [x, y, zz];
+          break;
+        }
+      }
+      if (!bester) continue;
+      const o = bau();
+      o.position.set(bester[0], bester[1] - 0.03, bester[2]);
+      o.rotation.y = dreh + Math.atan2(bester[0], bester[2]) * 0.2;
+      gruppe.add(o);
+      if (radius) hindernisse.push({ x: bester[0], z: bester[2], r: radius });
+      else {
+        // Lange Stämme: mehrere Kreise entlang der Achse
+        for (let k = -2; k <= 2; k++) hindernisse.push({ x: bester[0] + Math.cos(o.rotation.y) * k * 0.8, z: bester[2] - Math.sin(o.rotation.y) * k * 0.8, r: 0.35 });
+      }
+    }
+  }
 
   const eigenschaften = {
     teich: { ausdehnung: 75, farbe: '#12291f', flach: '#4b5a33', wellen: 0.018, rau: 0.5 },
@@ -254,7 +399,7 @@ export function baueLandschaft(platz) {
     tiefe: (x, zz) => (Math.abs(x) > 125 || zz < -150 || zz > 90 ? ausserhalb : -hoehe(x, zz)),
   });
   gruppe.add(wasser.netz);
-  return { gruppe, wasser, hoehe };
+  return { gruppe, wasser, hoehe, hindernisse };
 }
 
 /** Gibt Geometrien frei; die gemeinsamen Texturen bleiben für den nächsten Ort. */

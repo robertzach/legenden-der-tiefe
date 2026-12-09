@@ -52,4 +52,8 @@ Reine statische Seite. Vercel erkennt Vite von selbst: Build `npm run build`, Au
   Fisch kommen sieht und trotzdem rechtzeitig anschlagen kann.
 - **Boot:** Der Fisch zieht es im Kampf, schwere Fische schneller. In der Nähe des Ufers schwimmt er einen Bogen. Das Boot
   bleibt danach dort, wo es ist.
+- **Herumgehen** geht an den drei Uferplätzen im Umkreis von 12 m: auf dem Steg und am trockenen Ufer, nicht ins
+  Wasser und nicht durch Steine, Bank, Kiste, Stamm oder Feuerstelle. Am Handy mit dem Joystick (oben gehen, seitlich
+  drehen) und seitlichem Wischen, am Computer mit Pfeiltasten oder WASD und Ziehen mit der Maus. Im Boot kann man sich nur
+  umsehen, je eine Vierteldrehung nach links und rechts. Ausgeworfen wird in Blickrichtung, zum Land hin gar nicht.
 - **Auflösung** sinkt von selbst, wenn ein Handy unter 27 Bilder pro Sekunde fällt.

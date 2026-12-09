@@ -1,21 +1,24 @@
 // Verbindet Himmel, Landschaft, Wasser, Rute und Fisch zur sichtbaren Welt.
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { lenken, schnurHoehen, wasserweite, ziehen, zugkraft } from '../bewegung.js';
+import { gehen, lenken, schnurHoehen, wasserweite, ziehen, zugkraft } from '../bewegung.js';
 import { platzNachId, fische, konfig, laengeCm } from '../regeln.js';
 import { entsorgen, fischModell } from './fisch.js';
 import * as geraet from './geraet.js';
 import { Himmel } from './himmel.js';
-import { baueLandschaft, landschaftEntsorgen, stegKante } from './landschaft.js';
+import { aufSteg, baueLandschaft, landschaftEntsorgen, stegKante } from './landschaft.js';
 import { Unterwasser } from './unterwasser.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const daempfen = THREE.MathUtils.damp;
 const AUGE = { null: 2.05, ruderboot: 1.35, motorboot: 1.85, hochseeboot: 2.75 };
 // So nah kommt der Fisch heran: immer vor dem Ende des Stegs oder vor dem Bug.
-const NAH = { null: 7.8, ruderboot: 4, motorboot: 4.8, hochseeboot: 6.5 };
+const NAH = { null: 4.5, ruderboot: 4, motorboot: 4.8, hochseeboot: 6.5 };
 const ZIEHRADIUS = { 'teich-mitte': 10, 'fluss-mitte': 9, 'meer-riff': 18, 'meer-hochsee': 25 };
 const PUNKTE = 49;
+const START = { x: 0, z: -0.9 }; // am Ufer: auf dem Steg
+const GEHRADIUS = 12;
+const AUGHOEHE = 1.55;
 
 export class Welt {
   constructor(leinwand) {
@@ -84,7 +87,9 @@ export class Welt {
       this.boot = null;
     }
     this.platz = platzNachId[platzId];
-    Object.assign(this.lage, { x: 0, z: 0, w: 0, v: 0 });
+    Object.assign(this.lage, { x: 0, z: this.platz.boot ? 0 : START.z, w: 0, v: 0 });
+    this.umsehen = 0;
+    this.gang = 0;
     this.land = baueLandschaft(this.platz);
     this.land.wasser.spiegelTakt = [2, 2, 3, 4][this.stufe];
     this.szene.add(this.land.gruppe);
@@ -122,14 +127,51 @@ export class Welt {
     return V(x * c + z * s, p.y, -x * s + z * c);
   }
 
-  #tief = (x, z) => this.land.hoehe(x, z) < -0.9;
+  #tief = (x, z) => this.land.hoehe(x, z) < -0.9 && (this.boot || !aufSteg(x, z, 0.6));
+
+  /** Bodenhöhe am Ufer: Bretter des Stegs oder Gelände. */
+  boden(x, z) {
+    return aufSteg(x, z) ? 0.55 : this.land.hoehe(x, z);
+  }
+
+  /** Darf man am Ufer hier stehen? Trocken, nicht zu steil, nicht in Steinen oder Bänken, nicht zu weit weg. */
+  #begehbar = (x, z) => {
+    if (Math.hypot(x - START.x, z - START.z) > GEHRADIUS) return false;
+    if (this.land.hindernisse.some((h) => Math.hypot(x - h.x, z - h.z) < h.r + 0.3)) return false;
+    if (aufSteg(x, z, -0.15)) return true;
+    if (aufSteg(x, z, 0.25)) return false; // nicht über die Kante oder in die Pfosten
+    const y = this.land.hoehe(x, z);
+    return y > 0.08 && y < 3 && Math.hypot(this.land.hoehe(x + 0.5, z) - y, this.land.hoehe(x, z + 0.5) - y) < 0.4;
+  };
+
+  /** Gehen und Umsehen vor dem Auswerfen. Am Ufer geht man herum, im Boot dreht man nur den Blick. */
+  bewegen(dt, steuer) {
+    if (this.boot) {
+      this.umsehen = THREE.MathUtils.clamp(this.umsehen + steuer.dreh * 1.9 * dt, -1.6, 1.6);
+      return;
+    }
+    if (gehen(this.lage, steuer, dt, this.#begehbar)) this.gang += dt * Math.abs(steuer.vor) * 9;
+  }
+
+  /** Blick um `winkel` drehen, etwa durch Wischen. */
+  drehen(winkel) {
+    if (this.boot) this.umsehen = THREE.MathUtils.clamp(this.umsehen + winkel, -1.6, 1.6);
+    else this.lage.w += winkel;
+  }
 
   // --- Ablauf des Angelns ---
 
-  /** Wirft zur Seite `seite` (-1..1) in `weite` Metern. Liefert die Flugdauer. */
+  #weg(w, d) {
+    const p = this.inWelt(Math.sin(w) * d, -Math.cos(w) * d);
+    return [p.x, p.z];
+  }
+
+  /** Wirft zur Seite `seite` (-1..1) in `weite` Metern. Liefert die Flugdauer, oder null, wenn dort Land ist. */
   werfen(weite, seite) {
-    const w = seite * 0.42, { lage } = this;
-    const d = this.platz.boot ? wasserweite(lage.x, lage.z, lage.w + w, NAH[this.platz.boot] + 2, weite, this.#tief) : weite;
+    const w = this.umsehen + seite * 0.42, { lage } = this;
+    const min = NAH[this.platz.boot] + 2;
+    const d = wasserweite(lage.x, lage.z, lage.w + w, min, weite, this.#tief);
+    if (!this.#tief(...this.#weg(w, d))) return null; // dort ist kein Wasser
     this.inWelt(Math.sin(w) * d, -Math.cos(w) * d, this.ziel);
     this.wurf = { t: 0, dauer: 1.15, von: null };
     this.ausgeworfen = true;
@@ -193,6 +235,13 @@ export class Welt {
     const weite = (this.fischWeite = wasserweite(lage.x, lage.z, w, Math.min(nah, sanft), sanft, (x, z) => this.land.hoehe(x, z) < -0.25));
     const alt = this.ziel.clone();
     this.ziel.set(lage.x + Math.sin(w) * weite, 0, lage.z - Math.cos(w) * weite);
+    if (this.land.hoehe(this.ziel.x, this.ziel.z) > -0.25) {
+      // In dieser Richtung ist Land: Der Fisch bleibt, wo er war, und schwimmt dorthin zurück
+      this.ziel.copy(alt);
+      this.fischWeite = Math.hypot(alt.x - lage.x, alt.z - lage.z);
+      const zurueck = Math.atan2(alt.x - lage.x, lage.z - alt.z);
+      this.kampfWinkel += THREE.MathUtils.euclideanModulo(zurueck - w + Math.PI, 2 * Math.PI) - Math.PI;
+    }
     // Kleine Fische in der Ferne größer zeichnen, sonst sieht man sie am Handy nicht.
     const f = this.fisch;
     f.scale.setScalar(Math.max(0.6, f.userData.laenge) * (1 + (Math.max(0, weite - 3) * 0.07) / Math.max(1, f.userData.laenge)));
@@ -305,13 +354,18 @@ export class Welt {
       this.boot.rotation.set(kipp * 0.22 - this.zug * 0.018, -lage.w, roll * 0.22 - this.neigung, 'YXZ');
       this.#bugwelle(dt);
     }
-    if (!this.ausgeworfen) this.inWelt(0, -16, this.ziel);
+    // Im Kampf und beim Fang schaut man wieder nach vorn zum Fisch
+    if (this.kaempft || this.gezeigt) this.umsehen = daempfen(this.umsehen, 0, 1.5, dt);
+    if (!this.ausgeworfen) this.inWelt(Math.sin(this.umsehen) * 16, -Math.cos(this.umsehen) * 16, this.ziel);
     this.blick.lerp(this.vomSpieler(this.ziel), 1 - Math.exp(-2.2 * dt));
-    this.inWelt(0, this.boot ? 0.35 : -0.9, kamera.position);
-    kamera.position.y = auge + h * 0.75 + Math.sin(this.zeit * 1.1) * 0.006;
+    this.inWelt(0, this.boot ? 0.35 : 0, kamera.position);
+    const grund = this.boot ? 0 : (this.grundHoehe = daempfen(this.grundHoehe ?? 0.55, this.boden(lage.x, lage.z), 10, dt));
+    const wippen = this.boot ? 0 : Math.abs(Math.sin(this.gang)) * 0.035;
+    kamera.position.y = (this.boot ? auge : grund + AUGHOEHE) + h * 0.75 + wippen + Math.sin(this.zeit * 1.1) * 0.006;
     const weit = Math.hypot(this.blick.x, this.blick.z);
-    kamera.rotation.y = -lage.w - Math.atan2(this.blick.x, -this.blick.z) * (kamera.aspect > 1 ? 0.5 : 0.85);
-    kamera.rotation.x = -Math.atan2(auge, weit + 8) * (kamera.aspect > 1 ? 0.95 : 1.1) - 0.02 + kipp * 0.04;
+    const rel = THREE.MathUtils.euclideanModulo(Math.atan2(this.blick.x, -this.blick.z) - this.umsehen + Math.PI, 2 * Math.PI) - Math.PI;
+    kamera.rotation.y = -lage.w - this.umsehen - rel * (kamera.aspect > 1 ? 0.5 : 0.85);
+    kamera.rotation.x = -Math.atan2(kamera.position.y, weit + 8) * (kamera.aspect > 1 ? 0.95 : 1.1) - 0.02 + kipp * 0.04;
     kamera.rotation.z = roll * 0.05 - (this.neigung ?? 0) * 0.5;
     this.regenNetz.position.set(lage.x, 0, lage.z);
     this.regenNetz.rotation.y = -lage.w;
@@ -400,8 +454,9 @@ export class Welt {
     const a = this.rute.gruppe.localToWorld(this.rute.spitze.clone());
     const b = this.kaempft ? this.fisch.localToWorld(V(0.5, 0, 0)) : this.pose.position.clone().add(V(0, 0.1, 0));
     const durchhang = this.kaempft ? Math.max(0, 0.5 - this.rutenHaltung.biegung) * 0.6 : this.wurf?.t < 1 ? -0.4 : 0.9;
-    const kante = this.boot ? (x, z) => this.boot.userData.oberkante(x, z) + this.boot.position.y : stegKante;
-    const hoehen = schnurHoehen(this.vomSpieler(a), this.vomSpieler(b), durchhang, kante, PUNKTE - 1);
+    const hoehen = this.boot
+      ? schnurHoehen(this.vomSpieler(a), this.vomSpieler(b), durchhang, (x, z) => this.boot.userData.oberkante(x, z) + this.boot.position.y, PUNKTE - 1)
+      : schnurHoehen(a, b, durchhang, stegKante, PUNKTE - 1);
     const p = this.schnur.geometry.attributes.position;
     hoehen.forEach((y, i) => {
       const t = i / (PUNKTE - 1);

@@ -118,23 +118,64 @@ export class UI {
     t.meldung = el('.meldung', { role: 'status' });
     t.ergebnis = el('.ergebnis');
     t.fenster = el('.fenster', { hidden: true });
+    t.knopf = el('i');
+    t.joystick = el('.joystick', { role: 'img', 'aria-label': 'Joystick: nach oben gehen, zur Seite drehen' }, t.knopf);
+    t.hilfe = el('.hilfe');
     this.hud = el('.hud', {},
       el('.oben', {},
         el('.spieler', {}, el('span.levelstern', {}, symbol('stern'), t.level), el('div', {}, t.name, el('.ep', {}, t.ep)), t.muenzen),
         el('.rechts', {}, t.wetter, t.ton, t.musik, runde('person', 'Spieler wechseln', () => spiel.abmelden()))),
-      t.kampf, t.meldung, t.tasten, t.einholen, t.aktion, t.ergebnis);
+      t.kampf, t.meldung, t.tasten, t.joystick, t.hilfe, t.einholen, t.aktion, t.ergebnis);
     this.wurzel.replaceChildren(this.hud, t.fenster);
 
     // Die große Taste reagiert beim Drücken, nicht erst beim Loslassen.
     const runter = (e) => {
       e.preventDefault();
-      t.aktion.setPointerCapture?.(e.pointerId);
       spiel.druecken();
+      try {
+        t.aktion.setPointerCapture(e.pointerId);
+      } catch {
+        // Loslassen kommt dann über pointerup
+      }
     };
     t.aktion.addEventListener('pointerdown', runter);
     for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) t.aktion.addEventListener(n, () => spiel.loslassen());
+    this.#joystick();
     this.stand();
     this.tonAnzeige();
+  }
+
+  /** Daumen-Joystick: nach oben gehen, nach unten zurück, zur Seite drehen. */
+  #joystick() {
+    const { joystick: j, knopf } = this.t, steuer = this.spiel.steuer;
+    let id = null;
+    const setze = (e) => {
+      const b = j.getBoundingClientRect(), R = b.width / 2;
+      let dx = e.clientX - b.left - R, dy = e.clientY - b.top - R;
+      const l = Math.hypot(dx, dy), max = R * 0.62;
+      if (l > max) [dx, dy] = [(dx / l) * max, (dy / l) * max];
+      knopf.style.transform = `translate(${dx}px, ${dy}px)`;
+      const tot = (v) => (Math.abs(v) < 0.18 ? 0 : v);
+      steuer.vor = tot(-dy / max);
+      steuer.dreh = tot(dx / max) * 0.8;
+    };
+    const los = () => {
+      id = null;
+      knopf.style.transform = '';
+      steuer.vor = steuer.dreh = 0;
+    };
+    j.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      id = e.pointerId;
+      setze(e);
+      try {
+        j.setPointerCapture(id);
+      } catch {
+        // ohne Festhalten geht es auch, solange der Finger auf dem Joystick bleibt
+      }
+    });
+    j.addEventListener('pointermove', (e) => e.pointerId === id && setze(e));
+    for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) j.addEventListener(n, los);
   }
 
   stand() {
@@ -165,6 +206,15 @@ export class UI {
 
   phase(phase) {
     this.hud.dataset.phase = phase;
+    const boot = Boolean(this.spiel.welt.platz?.boot);
+    this.hud.dataset.ort = boot ? 'boot' : 'ufer';
+    const taste = (t) => el('kbd', {}, t);
+    this.t.hilfe.replaceChildren(
+      ...(boot ? [] : [el('span', {}, taste('↑'), taste('↓'), 'gehen')]),
+      el('span', {}, taste('←'), taste('→'), 'drehen'),
+      el('span', {}, el('b', {}, 'Maus ziehen'), 'umsehen'),
+      el('span', {}, taste('Leertaste'), 'auswerfen'),
+    );
     const a = { bereit: ['werfen', 'Auswerfen'], wurf: ['warten', 'Warten'], warten: ['warten', 'Warten'], biss: ['haken', 'Jetzt!'], kampf: ['kurbel', 'Kurbeln'] }[phase];
     if (a) this.t.aktion.replaceChildren(symbol(a[0]), el('span', {}, a[1]));
     if (phase !== 'ergebnis') this.t.ergebnis.replaceChildren();

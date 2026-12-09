@@ -65,11 +65,21 @@ async function start() {
 function eingabe(spiel) {
   let ab = null;
   leinwand.addEventListener('pointerdown', (e) => {
-    if (spiel.phase === 'bereit') ab = { x: e.clientX, y: e.clientY };
+    if (spiel.phase === 'bereit') ab = { x: e.clientX, y: e.clientY, letztes: e.clientX, drehen: false };
     else if (spiel.phase === 'biss' || spiel.phase === 'kampf') spiel.druecken();
   });
+  // Seitlich wischen oder mit der Maus ziehen dreht die Sicht
+  addEventListener('pointermove', (e) => {
+    if (!ab || spiel.phase !== 'bereit') return;
+    const dx = e.clientX - ab.x, dy = ab.y - e.clientY;
+    if (!ab.drehen && Math.abs(dx) > 14 && Math.abs(dx) > Math.abs(dy)) ab.drehen = true;
+    if (ab.drehen) {
+      spiel.welt.drehen(((e.clientX - ab.letztes) / innerWidth) * Math.PI * 0.9);
+      ab.letztes = e.clientX;
+    }
+  });
   addEventListener('pointerup', (e) => {
-    if (ab && spiel.phase === 'bereit') {
+    if (ab && !ab.drehen && spiel.phase === 'bereit') {
       const dy = ab.y - e.clientY, dx = e.clientX - ab.x;
       const ort = (e.clientX / innerWidth) * 2 - 1;
       if (dy > 30) spiel.auswerfen(dy / (innerHeight * 0.55), dx / (innerWidth * 0.25));
@@ -90,6 +100,28 @@ function eingabe(spiel) {
     spiel.druecken();
   });
   addEventListener('keyup', (e) => e.code === 'Space' && spiel.loslassen());
+
+  // Pfeiltasten oder WASD: gehen und drehen
+  const unten = new Set();
+  const TASTEN = { ArrowUp: 'vor', KeyW: 'vor', ArrowDown: 'zurueck', KeyS: 'zurueck', ArrowLeft: 'links', KeyA: 'links', ArrowRight: 'rechts', KeyD: 'rechts' };
+  const steuern = () => {
+    const h = (k) => [...unten].some((c) => TASTEN[c] === k);
+    spiel.steuer.vor = h('vor') - h('zurueck');
+    spiel.steuer.dreh = h('rechts') - h('links');
+  };
+  addEventListener('keydown', (e) => {
+    if (!TASTEN[e.code] || e.target.matches?.('input') || !spiel.profil) return;
+    e.preventDefault();
+    unten.add(e.code);
+    steuern();
+  });
+  addEventListener('keyup', (e) => {
+    if (unten.delete(e.code)) steuern();
+  });
+  addEventListener('blur', () => {
+    unten.clear();
+    steuern();
+  });
 }
 
 start();

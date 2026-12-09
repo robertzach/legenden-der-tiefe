@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { lenken, schnurHoehen, wasserweite, ziehen, zugkraft } from '../src/bewegung.js';
+import { gehen, lenken, schnurHoehen, wasserweite, ziehen, zugkraft } from '../src/bewegung.js';
 
 const steg = (x, z) => (Math.abs(x) < 1 && z > -5.9 ? 0.55 : -Infinity);
 
@@ -43,4 +43,20 @@ test('schwere Fische ziehen stärker, am Ufer ist Schluss', () => {
   assert.ok(boot.z < -5 && boot.z > -6.2);
   assert.equal(wasserweite(0, 0, 0, 3, 20, (x, z) => z > -10), 9.5);
   assert.equal(wasserweite(0, 0, 0, 3, 20, () => true), 20);
+  // Steg vor dem Spieler: das Wasser beginnt erst dahinter
+  assert.equal(wasserweite(0, 0, 0, 3, 20, (x, z) => z < -6 && z > -10), 9.5);
+  assert.equal(wasserweite(0, 0, 0, 3, 20, () => false), 3);
+});
+
+test('gehen: vorwärts, drehen, an Kanten entlang rutschen, nie ins Verbotene', () => {
+  const darf = (x, z) => z > -5 && Math.hypot(x, z) < 10 && Math.hypot(x - 3, z + 2) > 1;
+  const lage = { x: 0, z: 0, w: 0 };
+  for (let i = 0; i < 60; i++) gehen(lage, { vor: 1 }, 1 / 30, darf);
+  assert.ok(Math.abs(lage.z + 3.6) < 0.01 && lage.x === 0);
+  for (let i = 0; i < 300; i++) gehen(lage, { vor: 1, dreh: i < 12 ? 1 : 0 }, 1 / 30, darf);
+  assert.ok(lage.z > -5 && lage.x > 0.5, JSON.stringify(lage)); // am Wasser entlang nach rechts
+  for (let i = 0; i < 3000; i++) {
+    gehen(lage, { vor: Math.sin(i * 0.05), dreh: Math.cos(i * 0.031) }, 1 / 30, darf);
+    assert.ok(darf(lage.x, lage.z));
+  }
 });

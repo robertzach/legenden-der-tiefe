@@ -16,6 +16,7 @@ export class Spiel {
     this.regen = 0;
     this.wetterUhr = 100;
     this.gedrueckt = false;
+    this.steuer = { vor: 0, dreh: 0 };
   }
 
   // --- Profil ---
@@ -90,7 +91,12 @@ export class Spiel {
     if (this.phase !== 'bereit') return;
     const [min, max] = konfig.kampf.wurfweite;
     this.weite = min + (max - min) * Math.min(1, Math.max(0, kraft));
-    this.uhr = this.welt.werfen(this.weite, Math.min(1, Math.max(-1, seite)));
+    const uhr = this.welt.werfen(this.weite, Math.min(1, Math.max(-1, seite)));
+    if (uhr === null) {
+      this.ui.meldung('Dreh dich zum Wasser!', 2);
+      return;
+    }
+    this.uhr = uhr;
     this.ton.spiele('auswerfen');
     this.ui.meldungWeg();
     this.setze('wurf');
@@ -145,6 +151,7 @@ export class Spiel {
     this.#himmel(dt);
     this.#klang();
     const { welt } = this;
+    if (this.phase === 'bereit' && !this.ui.offen) welt.bewegen(dt, this.steuer);
     if (this.phase === 'wurf' && (this.uhr -= dt) <= 0) {
       this.ton.spiele('platsch');
       this.#warten();

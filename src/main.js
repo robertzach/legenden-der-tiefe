@@ -36,7 +36,9 @@ async function start() {
   const konto = new Konto(speicher, ablage());
   spiel.konto = konto;
   // Neue Daten vom Server oder ein anderes Konto: im Startbildschirm neu zeichnen.
-  konto.beiWechsel = () => spiel.phase === 'menue' && !ui.wurzel.querySelector('input') && ui.profile(speicher);
+  // Erst nach dem Laden, sonst verdeckt die Spielerauswahl den Ladebalken.
+  let gestartet = false;
+  konto.beiWechsel = () => gestartet && spiel.phase === 'menue' && !ui.wurzel.querySelector('input') && ui.profile(speicher);
   const kontoBereit = konto.starten().catch((e) => console.warn(e));
 
   const fortschritt = ui.ladebild();
@@ -57,6 +59,7 @@ async function start() {
   await Promise.race([kontoBereit, new Promise((ok) => setTimeout(ok, 4000))]);
   // Gleich losspielen: mit dem zuletzt gespielten Spieler, beim ersten Mal mit einem neuen
   spiel.anmelden(speicher.profile[0]?.id ?? speicher.ersterSpieler());
+  gestartet = true;
 
   eingabe(spiel);
   let vorher = performance.now();

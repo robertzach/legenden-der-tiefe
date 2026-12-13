@@ -160,3 +160,16 @@ test('Geheimcode: alles besitzen und alle Plätze offen, Münzen und Level bleib
   assert.equal(p.ep, 0);
   assert.equal(new Set(p.besitz).size, p.besitz.length);
 });
+
+test('erster Spieler ohne Namensfrage, später umbenennen', () => {
+  const ablage = new Map();
+  const sp = new Speicher({ getItem: (k) => ablage.get(k) ?? null, setItem: (k, v) => ablage.set(k, v) });
+  const a = sp.ersterSpieler();
+  const b = sp.ersterSpieler();
+  assert.deepEqual(sp.profile.map((p) => p.name).sort(), ['Angler', 'Angler 2']);
+  assert.deepEqual(sp.umbenennen(a, '  Benedikt  '), {});
+  assert.equal(sp.stand.profile[a].name, 'Benedikt');
+  assert.ok(sp.umbenennen(b, 'benedikt').fehler);
+  assert.ok(sp.umbenennen(b, '   ').fehler);
+  assert.deepEqual(sp.umbenennen(a, 'Benedikt'), {});
+});

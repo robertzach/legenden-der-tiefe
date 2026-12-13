@@ -55,7 +55,8 @@ async function start() {
   await luft();
   // Höchstens kurz auf das Konto warten; ohne Netz geht es gleich weiter und es wird nachgeholt.
   await Promise.race([kontoBereit, new Promise((ok) => setTimeout(ok, 4000))]);
-  ui.profile(speicher);
+  // Gleich losspielen: mit dem zuletzt gespielten Spieler, beim ersten Mal mit einem neuen
+  spiel.anmelden(speicher.profile[0]?.id ?? speicher.ersterSpieler());
 
   eingabe(spiel);
   let vorher = performance.now();

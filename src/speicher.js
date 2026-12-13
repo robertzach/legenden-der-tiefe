@@ -23,10 +23,31 @@ export class Speicher {
       .sort((a, b) => (b.zuletzt ?? 0) - (a.zuletzt ?? 0));
   }
 
-  anlegen(name) {
+  #pruefen(name, ausser) {
     const sauber = name.trim().replace(/\s+/g, ' ').slice(0, 14);
     if (!sauber) return { fehler: 'Bitte gib einen Namen ein.' };
-    if (this.profile.some((p) => p.name.toLowerCase() === sauber.toLowerCase())) return { fehler: 'Diesen Namen gibt es schon.' };
+    if (this.profile.some((p) => p.id !== ausser && p.name.toLowerCase() === sauber.toLowerCase())) return { fehler: 'Diesen Namen gibt es schon.' };
+    return { sauber };
+  }
+
+  /** Beim ersten Start: ein Spieler ohne Namensfrage. Den Namen kann man später ändern. */
+  ersterSpieler() {
+    let name = 'Angler';
+    for (let i = 2; this.profile.some((p) => p.name.toLowerCase() === name.toLowerCase()); i++) name = `Angler ${i}`;
+    return this.anlegen(name).id;
+  }
+
+  umbenennen(id, name) {
+    const { sauber, fehler } = this.#pruefen(name, id);
+    if (fehler) return { fehler };
+    this.stand.profile[id].name = sauber;
+    this.sichern();
+    return {};
+  }
+
+  anlegen(name) {
+    const { sauber, fehler } = this.#pruefen(name);
+    if (fehler) return { fehler };
     const id = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
     this.stand.profile[id] = neuesProfil(sauber);
     this.sichern();

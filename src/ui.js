@@ -108,6 +108,7 @@ export class UI {
     const knopf = (sym, text, onclick, art = '') => el(`button.gross${art}`, { onclick }, symbol(sym), el('span', {}, text));
     zeigen('Konto', status,
       el('.wahl', {},
+        imSpiel ? knopf('stern', 'Name ändern', () => this.name(speicher)) : null,
         imSpiel ? knopf('person', 'Spieler wechseln', () => (this.schliessen(), spiel.abmelden())) : null,
         ...(konto.angemeldet && !konto.anonym
           ? [knopf('zu', 'Abmelden', async () => (await konto.abmelden(), imSpiel ? (this.schliessen(), spiel.abmelden()) : this.profile(speicher)))]
@@ -115,6 +116,26 @@ export class UI {
               knopf('plus', 'Registrieren', () => this.email(speicher, 'registrieren', imSpiel), '.haupt'),
               knopf('haken', 'Ich habe schon ein Konto', () => this.email(speicher, 'anmelden', imSpiel)),
             ])));
+  }
+
+  name(speicher) {
+    const { spiel } = this;
+    const hinweis = el('p.hinweis', { role: 'alert' });
+    const feld = el('input', { type: 'text', maxlength: 14, value: spiel.profil.name, 'aria-label': 'Dein Name', autocomplete: 'off', enterkeyhint: 'done', spellcheck: 'false' });
+    const knopf = el('button.gross.haupt', {}, 'Fertig');
+    knopf.type = 'submit';
+    const form = el('form.emailform', {
+      onsubmit: (e) => {
+        e.preventDefault();
+        const id = Object.entries(speicher.stand.profile).find(([, p]) => p === spiel.profil)?.[0];
+        const { fehler } = speicher.umbenennen(id, feld.value);
+        if (fehler) return (hinweis.textContent = fehler);
+        feld.blur();
+        this.schliessen();
+      },
+    }, feld, knopf);
+    this.oeffnen('Wie heißt du?', el('.kontofenster', {}, form, hinweis, el('button.gross', { onclick: () => this.konto(speicher, true) }, 'Zurück')));
+    feld.select();
   }
 
   email(speicher, art, imSpiel) {

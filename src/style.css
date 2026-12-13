@@ -48,6 +48,12 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--gold); outl
 .start form { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
 .start input { font: inherit; font-size: 28px; font-weight: 700; width: 260px; height: 60px; padding: 0 18px; border-radius: 14px; border: 2px solid var(--leise); background: var(--hell); color: var(--tief); user-select: text; -webkit-user-select: text; }
 .start .hinweis { min-height: 30px; color: #ffc9b5; }
+.start .wahl { display: flex; flex-direction: column; gap: 16px; width: min(340px, 100%); }
+.start .wahl .gross { min-height: 72px; font-size: 26px; }
+.start .wahl .symbol { width: 30px; height: 30px; }
+.start p.klein { font-size: 19px; color: var(--leise); max-width: 420px; }
+.start .konto { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; justify-content: center; font-size: 18px; color: var(--leise); }
+.leise { min-height: 44px; padding: 6px 14px; border-radius: 12px; border: 2px solid #2b5560; font-size: 19px; color: var(--hell); }
 .ladebalken { width: min(320px, 70vw); height: 12px; border-radius: 6px; background: rgb(255 255 255 / 0.16); overflow: hidden; }
 .ladebalken i { display: block; height: 100%; width: 0; background: var(--pose); }
 .profile { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; }

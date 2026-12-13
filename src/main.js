@@ -1,6 +1,7 @@
 import '@fontsource/barlow-condensed/latin-500.css';
 import '@fontsource/barlow-condensed/latin-700.css';
 import './style.css';
+import { Konto } from './konto.js';
 import { Speicher } from './speicher.js';
 import { Spiel } from './spiel.js';
 import { Ton } from './ton.js';
@@ -32,6 +33,11 @@ async function start() {
   const spiel = new Spiel(welt, speicher, ton);
   spiel.ui = ui;
   ui.spiel = spiel;
+  const konto = new Konto(speicher, ablage());
+  spiel.konto = konto;
+  // Neue Daten vom Server oder ein anderes Konto: im Startbildschirm neu zeichnen.
+  konto.beiWechsel = () => spiel.phase === 'menue' && !ui.wurzel.querySelector('input') && ui.profile(speicher);
+  const kontoBereit = konto.starten().catch((e) => console.warn(e));
 
   const fortschritt = ui.ladebild();
   const BILDER = 53;
@@ -47,6 +53,7 @@ async function start() {
   welt.ort(erstes?.platz ?? 'teich-steg');
   welt.ausruesten(erstes ?? { rute: 'anfaengerrute', rolle: 'rolle1', schnur: 'schnur1' });
   await luft();
+  await kontoBereit;
   ui.profile(speicher);
 
   eingabe(spiel);

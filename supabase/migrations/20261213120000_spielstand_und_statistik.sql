@@ -82,7 +82,8 @@ create policy "eigene Sitzungen verlängern" on public.sitzungen for update to a
 create policy "eigene Ereignisse lesen" on public.ereignisse for select to authenticated
   using ((select auth.uid()) = konto);
 create policy "eigene Ereignisse anlegen" on public.ereignisse for insert to authenticated
-  with check ((select auth.uid()) = konto);
+  with check ((select auth.uid()) = konto and (sitzung is null or exists (
+    select 1 from public.sitzungen s where s.id = sitzung and s.konto = (select auth.uid()))));
 
 -- Spielzeit je Tag und Spieler (Zeitzone Wien), mit den Rechten des Aufrufers: zeigt nur eigene Sitzungen.
 create view public.spielzeit_je_tag with (security_invoker = true) as

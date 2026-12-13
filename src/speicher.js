@@ -1,5 +1,6 @@
 // Spielstand im Browser: mehrere Profile und die Ton-Einstellungen.
 import { neuesProfil } from './regeln.js';
+import { begraben, stempeln } from './abgleich.js';
 
 const SCHLUESSEL = 'legenden-der-tiefe';
 
@@ -40,11 +41,19 @@ export class Speicher {
   }
 
   loeschen(id) {
-    delete this.stand.profile[id];
+    begraben(this.stand, id, Date.now());
     this.sichern();
+    this.beiAenderung?.();
   }
 
   sichern() {
+    const geaendert = stempeln(this.stand, Date.now());
+    this.schreiben();
+    if (geaendert) this.beiAenderung?.();
+  }
+
+  /** Nur in den Browser schreiben, ohne Zeiten zu stempeln (nach dem Abgleich). */
+  schreiben() {
     try {
       this.ablage.setItem(SCHLUESSEL, JSON.stringify(this.stand));
       this.funktioniert = true;

@@ -23,6 +23,7 @@ export class Spiel {
 
   anmelden(id) {
     this.profil = this.speicher.oeffnen(id);
+    this.konto?.sitzungBeginnen(id);
     const g = this.profil.gewaehlt;
     this.welt.ort(g.platz);
     this.welt.ausruesten(g);
@@ -36,6 +37,7 @@ export class Spiel {
     if (['kampf', 'ergebnis', 'faellt', 'nass'].includes(this.phase)) return;
     this.welt.einholen();
     this.speicher.sichern();
+    this.konto?.sitzungBeenden();
     this.profil = null;
     this.setze('menue');
     this.ui.profile(this.speicher);
@@ -155,6 +157,7 @@ export class Spiel {
   entscheiden(wie) {
     if (this.phase !== 'ergebnis') return;
     const { fisch, kg } = this.biss;
+    this.konto?.ereignis('fang', { fisch: fisch.id, kg, platz: this.profil.gewaehlt.platz, ausgang: wie === 'verkaufen' ? 'verkauft' : 'freigelassen' });
     if (wie === 'verkaufen') {
       this.ton.spiele('muenzen');
       this.ui.meldung(`+${r.verkaufen(this.profil, fisch, kg)} Münzen`, 1.8);
@@ -261,6 +264,7 @@ export class Spiel {
     if (k.spannung > 0.85 || k.zug > 0) navigator.vibrate?.(k.zug > 0 ? 40 : 20);
     if (ergebnis === 'reingefallen') return this.#reinfallen();
     if (ergebnis === 'gerissen') {
+      this.konto?.ereignis('schnurriss', { fisch: this.biss.fisch.id, kg: this.biss.kg, platz: this.profil.gewaehlt.platz });
       this.ton.spiele('schnurriss');
       if (k.ruteZuSchwach) {
         const rute = konfig.ausruestung.rute[this.biss.fisch.rute];
@@ -283,6 +287,7 @@ export class Spiel {
   /** Der Fisch war zu stark: Platsch. Fisch und Köder sind weg, die Rute bleibt. */
   #reinfallen() {
     this.gedrueckt = false;
+    this.konto?.ereignis('reingefallen', { fisch: this.biss.fisch.id, kg: this.biss.kg, platz: this.profil.gewaehlt.platz });
     this.ton.spiele('kampfplatschen');
     this.welt.reinfallen();
     this.setze('faellt');

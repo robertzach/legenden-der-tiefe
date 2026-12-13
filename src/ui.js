@@ -50,15 +50,8 @@ export class UI {
     const { spiel } = this;
     const { konto } = spiel;
     const liste = speicher.profile;
-    if (konto?.mussFragen) return this.anmeldung(speicher);
-    const kontoZeile = () => {
-      if (!konto?.vorhanden) return null;
-      if (konto.angemeldet && !konto.anonym) {
-        return el('.konto', {}, el('span', {}, konto.email ?? 'Mit E-Mail angemeldet'),
-          el('button.leise', { onclick: async () => (await konto.abmelden(), this.profile(speicher)) }, 'Abmelden'));
-      }
-      return el('.konto', {}, el('button.leise', { onclick: () => this.emailFenster(speicher) }, 'Spielstand mit E-Mail sichern'));
-    };
+    // Das Personen-Symbol oben rechts öffnet das Konto
+    const kontoKnopf = () => (konto?.vorhanden ? el('button.rund.kontoknopf', { 'aria-label': 'Konto', onclick: () => this.konto(speicher) }, symbol('person')) : null);
     const zeigeListe = () => {
       this.wurzel.replaceChildren(
         el('.start', {}, el('h1', {}, 'Legenden der Tiefe'), von(), el('p', {}, 'Wer angelt heute?'),
@@ -69,7 +62,7 @@ export class UI {
                   symbol('person'), el('strong', {}, p.name), el('span', {}, `Level ${r.levelVon(p.ep)}`), betrag(p.muenzen)),
                 el('button.klein', { 'aria-label': `${p.name} löschen`, onclick: () => frage(p) }, symbol('muell')))),
             el('button.karte.neu', { onclick: zeigeNeu }, symbol('plus'), el('strong', {}, 'Neuer Spieler'))),
-          kontoZeile()),
+          kontoKnopf()),
       );
     };
     const frage = (p) =>
@@ -94,54 +87,61 @@ export class UI {
         },
       }, feld, el('button.gross.haupt', {}, 'Los geht’s'));
       form.lastChild.type = 'submit';
-      this.wurzel.replaceChildren(el('.start', {}, el('h1', {}, 'Wie heißt du?'), form, hinweis, liste.length ? el('button.gross', { onclick: zeigeListe }, 'Zurück') : von()));
+      this.wurzel.replaceChildren(el('.start', {}, el('h1', {}, 'Wie heißt du?'), form, hinweis, liste.length ? el('button.gross', { onclick: zeigeListe }, 'Zurück') : von(), kontoKnopf()));
       feld.focus();
     };
     liste.length ? zeigeListe() : zeigeNeu();
   }
 
-  // --- Anmeldung (nur beim ersten Start) ---
+  // --- Konto: hinter dem Personen-Symbol ---
 
-  anmeldung(speicher) {
-    const { konto } = this.spiel;
-    this.wurzel.replaceChildren(
-      el('.start', {}, el('h1', {}, 'Legenden der Tiefe'), von(),
-        el('.wahl', {},
-          el('button.gross.haupt', { onclick: async (e) => {
-            e.currentTarget.disabled = true;
-            await konto.ohneKonto();
-            this.profile(speicher);
-          } }, symbol('haken'), 'Ohne Konto spielen'),
-          el('button.gross', { onclick: () => this.emailFenster(speicher) }, symbol('person'), 'Mit E-Mail anmelden')),
-        el('p.klein', {}, 'Mit E-Mail kannst du auf mehreren Geräten weiterspielen.')),
-    );
+  /** Konto-Fenster. Im Spiel als Fenster über der Szene, sonst im Startbildschirm. */
+  konto(speicher, imSpiel = false) {
+    const { spiel } = this, { konto } = spiel;
+    const zeigen = (titel, ...inhalt) =>
+      imSpiel
+        ? this.oeffnen(titel, el('.kontofenster', {}, ...inhalt))
+        : this.wurzel.replaceChildren(el('.start', {}, el('h1', {}, titel), ...inhalt, el('button.gross', { onclick: () => this.profile(speicher) }, 'Zurück')));
+    const status = konto.angemeldet && !konto.anonym
+      ? el('p.klein', {}, 'Angemeldet als ', el('b', {}, konto.email ?? 'E-Mail-Konto'), '. Dein Spielstand ist auf allen Geräten gleich.')
+      : el('p.klein', {}, 'Du spielst ohne Konto. Dein Spielstand ist nur auf diesem Gerät.');
+    const knopf = (sym, text, onclick, art = '') => el(`button.gross${art}`, { onclick }, symbol(sym), el('span', {}, text));
+    zeigen('Konto', status,
+      el('.wahl', {},
+        imSpiel ? knopf('person', 'Spieler wechseln', () => (this.schliessen(), spiel.abmelden())) : null,
+        ...(konto.angemeldet && !konto.anonym
+          ? [knopf('zu', 'Abmelden', async () => (await konto.abmelden(), imSpiel ? (this.schliessen(), spiel.abmelden()) : this.profile(speicher)))]
+          : [
+              knopf('plus', 'Registrieren', () => this.email(speicher, 'registrieren', imSpiel), '.haupt'),
+              knopf('haken', 'Ich habe schon ein Konto', () => this.email(speicher, 'anmelden', imSpiel)),
+            ])));
   }
 
-  emailFenster(speicher) {
+  email(speicher, art, imSpiel) {
     const { konto } = this.spiel;
-    const zurueck = () => (konto.mussFragen ? this.anmeldung(speicher) : this.profile(speicher));
+    const zeigen = (titel, ...inhalt) =>
+      imSpiel
+        ? this.oeffnen(titel, el('.kontofenster', {}, ...inhalt))
+        : this.wurzel.replaceChildren(el('.start', {}, el('h1', {}, titel), ...inhalt));
+    const zurueck = el('button.gross', { onclick: () => this.konto(speicher, imSpiel) }, 'Zurück');
     const hinweis = el('p.hinweis', { role: 'alert' });
     const feld = el('input', { type: 'email', placeholder: 'E-Mail', 'aria-label': 'E-Mail-Adresse', autocomplete: 'email', enterkeyhint: 'send', spellcheck: 'false', inputmode: 'email' });
     const knopf = el('button.gross.haupt', {}, 'Link schicken');
     knopf.type = 'submit';
-    const form = el('form', {
+    const form = el('form.emailform', {
       onsubmit: async (e) => {
         e.preventDefault();
         knopf.disabled = true;
-        const { fehler } = await konto.mitEmail(feld.value);
+        const { fehler } = await konto.mitEmail(feld.value, art);
         knopf.disabled = false;
         if (fehler) return (hinweis.textContent = fehler);
-        this.wurzel.replaceChildren(
-          el('.start', {}, el('h1', {}, 'Schau ins Postfach!'),
-            el('p', {}, 'Tippe dort auf den Link. Dann geht es hier weiter.'),
-            el('button.gross', { onclick: () => this.profile(speicher) }, konto.mussFragen ? 'Zurück' : 'Weiterspielen')),
-        );
+        zeigen('Schau ins Postfach!', el('p', {}, 'Tippe dort auf den Link. Dann geht es hier weiter.'),
+          el('button.gross', { onclick: () => (imSpiel ? this.schliessen() : this.profile(speicher)) }, 'Weiterspielen'));
       },
     }, feld, knopf);
-    this.wurzel.replaceChildren(
-      el('.start', {}, el('h1', {}, 'Mit E-Mail'), el('p.klein', {}, konto.anonym ? 'Dein Spielstand bleibt erhalten.' : 'Für Eltern: Wir schicken einen Link.'),
-        form, hinweis, el('button.gross', { onclick: zurueck }, 'Zurück')),
-    );
+    zeigen(art === 'registrieren' ? 'Registrieren' : 'Anmelden',
+      el('p.klein', {}, art === 'registrieren' ? 'Für Eltern: Wir schicken einen Link. Dein Spielstand bleibt erhalten.' : 'Für Eltern: Wir schicken einen Link zu deinem Konto.'),
+      form, hinweis, zurueck);
     feld.focus();
   }
 
@@ -194,7 +194,7 @@ export class UI {
     this.hud = el('.hud', {},
       el('.oben', {},
         el('.spieler', {}, t.stern, el('div', {}, t.name, el('.ep', {}, t.ep)), t.muenzen),
-        el('.rechts', {}, t.wetter, t.ton, t.musik, runde('person', 'Spieler wechseln', () => spiel.abmelden()))),
+        el('.rechts', {}, t.wetter, t.ton, t.musik, runde('person', 'Konto und Spieler', () => (spiel.konto?.vorhanden ? this.konto(spiel.speicher, true) : spiel.abmelden())))),
       t.kampf, t.nass, t.meldung, t.tasten, t.joystick, t.hilfe, t.boote, t.einholen, t.aktion, t.ergebnis);
     this.wurzel.replaceChildren(this.hud, t.fenster);
 

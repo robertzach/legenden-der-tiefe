@@ -52,7 +52,13 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--gold); outl
 .start .wahl .gross { min-height: 72px; font-size: 26px; }
 .start .wahl .symbol { width: 30px; height: 30px; }
 .start p.klein { font-size: 19px; color: var(--leise); max-width: 420px; }
-.start .konto { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; justify-content: center; font-size: 18px; color: var(--leise); }
+.kontoknopf { position: absolute; top: var(--oben); right: var(--rand); }
+.kontofenster { display: flex; flex-direction: column; align-items: center; gap: 18px; padding-top: 8px; text-align: center; }
+.kontofenster p.klein, .start p.klein b { color: var(--hell); }
+.kontofenster .wahl { display: flex; flex-direction: column; gap: 14px; width: min(360px, 100%); }
+.kontofenster .wahl .gross { min-height: 66px; }
+.emailform { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
+.kontofenster input { font: inherit; font-size: 26px; width: 260px; height: 58px; padding: 0 16px; border-radius: 14px; border: 2px solid var(--leise); background: var(--hell); color: var(--tief); user-select: text; -webkit-user-select: text; }
 .leise { min-height: 44px; padding: 6px 14px; border-radius: 12px; border: 2px solid #2b5560; font-size: 19px; color: var(--hell); }
 .ladebalken { width: min(320px, 70vw); height: 12px; border-radius: 6px; background: rgb(255 255 255 / 0.16); overflow: hidden; }
 .ladebalken i { display: block; height: 100%; width: 0; background: var(--pose); }

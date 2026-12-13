@@ -37,11 +37,6 @@ export class Konto {
     return this.sitzung?.user?.email ?? null;
   }
 
-  /** Muss der Startbildschirm fragen, wie gespielt wird? */
-  get mussFragen() {
-    return this.vorhanden && !this.sitzung && !this.speicher.stand.anmeldung;
-  }
-
   async starten() {
     if (!this.vorhanden) return;
     this.db = createClient(URL, KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
@@ -57,8 +52,9 @@ export class Konto {
       if (sitzung && sitzung.user.id !== vorher) setTimeout(() => this.abgleichen(), 0);
       this.beiWechsel?.();
     });
-    // Wer „ohne Konto“ gewählt hat, aber offline war, bekommt das anonyme Konto nachgeholt.
-    if (!this.sitzung && this.speicher.stand.anmeldung === 'ohne') this.ohneKonto();
+    // Ohne Anmeldung startet jedes Gerät gleich mit einem anonymen Konto (offline: später nachgeholt).
+    if (!this.sitzung) await this.ohneKonto();
+    addEventListener('online', () => !this.sitzung && this.ohneKonto());
     this.speicher.beiAenderung = () => this.#bald();
     addEventListener('online', () => this.abgleichen());
     document.addEventListener('visibilitychange', () => this.#sichtbar());
@@ -73,39 +69,38 @@ export class Konto {
     if (wechsel) this.speicher.sichern();
   }
 
-  /** A) Ohne Konto: still ein anonymes Konto. Klappt es nicht (offline), wird später nachgeholt. */
+  /** Ohne Konto: still ein anonymes Konto. Klappt es nicht (offline), wird später nachgeholt. */
   async ohneKonto() {
-    this.speicher.stand.anmeldung = 'ohne';
-    this.speicher.sichern();
-    if (!this.vorhanden || this.sitzung) return;
+    if (!this.vorhanden || this.sitzung || this.holtAnonym) return;
+    this.holtAnonym = true;
     try {
       const { data, error } = await this.db.auth.signInAnonymously();
       if (error) throw error;
       this.#setze(data.session);
     } catch (e) {
       console.warn('Anonym anmelden ging nicht:', e.message);
+    } finally {
+      this.holtAnonym = false;
     }
   }
 
   /**
-   * B) Mit E-Mail: Link per E-Mail. Ist das Gerät schon anonym angemeldet, wird dieses Konto zum
-   * E-Mail-Konto (der Spielstand bleibt). Sonst Anmeldung bzw. neues Konto.
+   * Mit E-Mail, per Link. registrieren: Das anonyme Konto wird zum E-Mail-Konto, der Spielstand bleibt.
+   * anmelden: in ein bestehendes Konto wechseln; der Stand vom Gerät wird mitgenommen (siehe abgleich.js).
    */
-  async mitEmail(email) {
+  async mitEmail(email, art = 'registrieren') {
     const adresse = email.trim();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(adresse)) return { fehler: 'Diese E-Mail-Adresse stimmt nicht.' };
     const zurueck = location.origin + location.pathname;
     try {
-      const { error } = this.anonym
+      const { error } = this.anonym && art === 'registrieren'
         ? await this.db.auth.updateUser({ email: adresse }, { emailRedirectTo: zurueck })
         : await this.db.auth.signInWithOtp({ email: adresse, options: { emailRedirectTo: zurueck, shouldCreateUser: true } });
       if (error) throw error;
-      this.speicher.stand.anmeldung = 'email';
-      this.speicher.sichern();
       return { ok: true };
     } catch (e) {
       const text = /already|registered|exists/i.test(e.message)
-        ? 'Diese E-Mail hat schon ein Konto. Melde dich zuerst ab und dann mit ihr an.'
+        ? 'Diese E-Mail hat schon ein Konto. Tippe auf „Ich habe schon ein Konto“.'
         : navigator.onLine ? 'Das hat nicht geklappt. Probier es später noch einmal.' : 'Kein Internet. Probier es später noch einmal.';
       return { fehler: text };
     }
@@ -122,11 +117,12 @@ export class Konto {
     }
     const s = this.speicher.stand;
     if (!s.kontoAnonym) Object.assign(s, { profile: {}, meta: {}, geloescht: {} });
-    delete s.anmeldung;
     delete s.konto;
     delete s.kontoAnonym;
     this.sitzung = null;
     this.speicher.sichern();
+    // Danach geht es gleich ohne Konto weiter
+    await this.ohneKonto();
   }
 
   #bald() {

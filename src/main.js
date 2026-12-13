@@ -53,7 +53,8 @@ async function start() {
   welt.ort(erstes?.platz ?? 'teich-steg');
   welt.ausruesten(erstes ?? { rute: 'anfaengerrute', rolle: 'rolle1', schnur: 'schnur1' });
   await luft();
-  await kontoBereit;
+  // Höchstens kurz auf das Konto warten; ohne Netz geht es gleich weiter und es wird nachgeholt.
+  await Promise.race([kontoBereit, new Promise((ok) => setTimeout(ok, 4000))]);
   ui.profile(speicher);
 
   eingabe(spiel);

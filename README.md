@@ -65,6 +65,10 @@ Reine statische Seite. Vercel erkennt Vite von selbst: Build `npm run build`, Au
   loslässt, fällt nach `reinfallSekunden` ins Wasser. Fisch und gekaufter Köder sind dann weg, die Rute bleibt.
 - **Geheimcode:** 7-mal schnell auf den Levelstern oben links tippen oder klicken. Danach gehört dem Spieler alles aus dem
   Laden und alle Plätze sind offen; Münzen, Level und Album bleiben.
+- **Konto:** Beim Öffnen startet jedes Gerät gleich mit einem anonymen Supabase-Konto, ohne Frage. Das
+  Personen-Symbol (im Spiel oben rechts und auf der Spielerauswahl) öffnet das Konto: Spieler wechseln, Registrieren
+  (das anonyme Konto wird zum E-Mail-Konto, der Spielstand bleibt), „Ich habe schon ein Konto“ oder Abmelden. Ohne
+  Netz geht es nach höchstens 4 Sekunden offline weiter; das Konto wird nachgeholt.
 - **Neue Fische:** Rotauge, Rotfeder, Karausche, Giebel, Brasse, Schleie, Karpfen, Silberkarpfen, Barbe, Grundel und Aal,
   dazu der Boilie als Karpfenköder. Der Aal beißt fast nur nachts.
 - **Auflösung** sinkt von selbst, wenn ein Handy unter 27 Bilder pro Sekunde fällt.

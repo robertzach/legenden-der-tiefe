@@ -22,6 +22,8 @@ export class Spiel {
   // --- Profil ---
 
   anmelden(id) {
+    // Ein laufender Wurf (etwa beim Konto löschen) gehört nicht zum neuen Spieler
+    this.welt.einholen();
     this.profil = this.speicher.oeffnen(id);
     this.konto?.sitzungBeginnen(id);
     const g = this.profil.gewaehlt;

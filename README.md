@@ -71,6 +71,12 @@ Reine statische Seite. Vercel erkennt Vite von selbst: Build `npm run build`, Au
   Personen-Symbol (im Spiel oben rechts und auf der Spielerauswahl) öffnet das Konto: Spieler wechseln, Registrieren
   (das anonyme Konto wird zum E-Mail-Konto, der Spielstand bleibt), „Ich habe schon ein Konto“ oder Abmelden. Ohne
   Netz geht es nach höchstens 4 Sekunden offline weiter; das Konto wird nachgeholt.
+- **Schutz und Datenschutz:** In der Datenbank gelten Grenzen je Konto (höchstens 12 Spieler, 200 Sitzungen und
+  1000 Ereignisse pro Tag). Ein täglicher Job (`pg_cron`, 3:15 Uhr) löscht anonyme Konten, die nach 7 Tagen keinen
+  Spieler haben oder 180 Tage nicht gespielt wurden. Im Konto-Fenster löscht „Konto löschen“ das Konto mit allen Daten
+  (Funktion `konto_loeschen`). `vercel.json` setzt strenge Sicherheits-Header (CSP nur für die eigene Seite und
+  Supabase, kein Einbetten in fremde Seiten). Ein Captcha fehlt noch; es braucht einen Turnstile-Schlüssel im
+  Supabase-Dashboard.
 - **Neue Fische:** Rotauge, Rotfeder, Karausche, Giebel, Brasse, Schleie, Karpfen, Silberkarpfen, Barbe, Grundel und Aal,
   dazu der Boilie als Karpfenköder. Der Aal beißt fast nur nachts.
 - **Auflösung** sinkt von selbst, wenn ein Handy unter 27 Bilder pro Sekunde fällt.

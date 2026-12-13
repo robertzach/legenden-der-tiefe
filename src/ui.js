@@ -115,7 +115,33 @@ export class UI {
           : [
               knopf('plus', 'Registrieren', () => this.email(speicher, 'registrieren', imSpiel), '.haupt'),
               knopf('haken', 'Ich habe schon ein Konto', () => this.email(speicher, 'anmelden', imSpiel)),
-            ])));
+            ])),
+      konto.angemeldet ? el('button.leise.loeschen', { onclick: () => this.kontoLoeschen(speicher, imSpiel) }, 'Konto löschen') : null);
+  }
+
+  /** Für Eltern: Konto und alle Daten löschen, mit Rückfrage. */
+  kontoLoeschen(speicher, imSpiel) {
+    const { spiel } = this, { konto } = spiel;
+    const zeigen = (titel, ...inhalt) =>
+      imSpiel ? this.oeffnen(titel, el('.kontofenster', {}, ...inhalt)) : this.wurzel.replaceChildren(el('.start', {}, el('h1', {}, titel), ...inhalt));
+    const hinweis = el('p.hinweis', { role: 'alert' });
+    const ja = el('button.gross.gefahr', {
+      onclick: async () => {
+        ja.disabled = true;
+        const { fehler } = await konto.loeschen();
+        ja.disabled = false;
+        if (fehler) return (hinweis.textContent = fehler);
+        // Alles ist weg: neu beginnen wie auf einem neuen Gerät
+        if (imSpiel) this.schliessen();
+        spiel.profil = null;
+        spiel.anmelden(speicher.ersterSpieler());
+        this.meldung('Das Konto ist gelöscht.', 3);
+      },
+    }, 'Ja, alles löschen');
+    zeigen('Konto löschen?',
+      el('p.klein', {}, 'Für Eltern: Alle Spieler, Münzen, Fänge und die Statistik werden auf allen Geräten gelöscht. Das lässt sich nicht rückgängig machen.'),
+      el('.reihe', {}, el('button.gross', { onclick: () => this.konto(speicher, imSpiel) }, 'Behalten'), ja),
+      hinweis);
   }
 
   name(speicher) {

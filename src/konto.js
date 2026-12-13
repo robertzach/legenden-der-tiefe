@@ -125,6 +125,33 @@ export class Konto {
     await this.ohneKonto();
   }
 
+  /**
+   * Konto mit allen Daten löschen, auf dem Server und auf diesem Gerät. Danach geht es mit einem neuen
+   * anonymen Konto und einem neuen Spieler weiter. Ohne Netz geht es nicht, damit nichts halb gelöscht bleibt.
+   */
+  async loeschen() {
+    if (!this.sitzung) return { fehler: 'Kein Internet. Probier es später noch einmal.' };
+    this.sitzungBeenden();
+    const { error } = await this.db.rpc('konto_loeschen');
+    if (error) return { fehler: navigator.onLine ? 'Das hat nicht geklappt. Probier es später noch einmal.' : 'Kein Internet. Probier es später noch einmal.' };
+    try {
+      // Der Server antwortet mit 403, weil das Konto schon weg ist; die Sitzung im Browser wird trotzdem verworfen
+      await this.db.auth.signOut({ scope: 'local' });
+    } catch {
+      // ebenso
+    }
+    const s = this.speicher.stand;
+    Object.assign(s, { profile: {}, meta: {}, geloescht: {} });
+    delete s.konto;
+    delete s.kontoAnonym;
+    this.sitzung = null;
+    this.statistik = a.neueStatistik();
+    this.#statistikSichern();
+    this.speicher.schreiben();
+    await this.ohneKonto();
+    return {};
+  }
+
   #bald() {
     clearTimeout(this.uhr);
     this.uhr = setTimeout(() => this.abgleichen(), 4000);

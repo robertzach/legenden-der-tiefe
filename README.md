@@ -43,7 +43,7 @@ Reine statische Seite. Vercel erkennt Vite von selbst: Build `npm run build`, Au
 
 ## Entscheidungen
 
-- **Fischmodelle** sind selbst gebaut statt heruntergeladen. So passen alle 19 Arten zusammen und laden schnell.
+- **Fischmodelle** sind selbst gebaut statt heruntergeladen. So passen alle 30 Arten zusammen und laden schnell.
 - **Level** schalten Gewässer frei: Fluss ab 3, Meer ab 5. Erfahrung gibt es nur fürs Freilassen, Münzen nur fürs Verkaufen.
 - **Köder** kauft man einmal und behält sie.
 - **Boote** öffnen eigene Plätze: Ruderboot (Teichmitte, Flussmitte), Motorboot (Riff), Hochseeboot (Hochsee).
@@ -52,8 +52,19 @@ Reine statische Seite. Vercel erkennt Vite von selbst: Build `npm run build`, Au
   Fisch kommen sieht und trotzdem rechtzeitig anschlagen kann.
 - **Boot:** Der Fisch zieht es im Kampf, schwere Fische schneller. In der Nähe des Ufers schwimmt er einen Bogen. Das Boot
   bleibt danach dort, wo es ist.
-- **Herumgehen** geht an den drei Uferplätzen im Umkreis von 12 m: auf dem Steg und am trockenen Ufer, nicht ins
-  Wasser und nicht durch Steine, Bank, Kiste, Stamm oder Feuerstelle. Am Handy mit dem Joystick (oben gehen, seitlich
-  drehen) und seitlichem Wischen, am Computer mit Pfeiltasten oder WASD und Ziehen mit der Maus. Im Boot kann man sich nur
-  umsehen, je eine Vierteldrehung nach links und rechts. Ausgeworfen wird in Blickrichtung, zum Land hin gar nicht.
+- **Gegenden:** Teich, Fluss und Meer sind je eine zusammenhängende Gegend. Ein Trampelpfad führt am Ufer zu allen
+  Plätzen: Teich mit Schilfbucht, Steg und Bootssteg, Fluss mit Kiesbank, Ufer und Anlegestelle, Meer mit Mole, Küste und
+  Hafen. Welche Fische beißen, hängt vom nächsten Platz ab. Am Anleger steigt man ins Boot (Knopf „Einsteigen“), im Boot
+  bringt „Ans Ufer“ einen zurück. Die Hochsee bleibt eine eigene Welt ohne Land.
+- **Herumgehen** geht bis 11 m vom Pfad: auf Stegen, Mole und trockenem Ufer, nicht ins Wasser und nicht durch Steine,
+  Bank, Kiste, Stamm oder Feuerstelle. Am Handy mit dem Joystick (oben gehen, seitlich drehen) und seitlichem Wischen, am
+  Computer mit Pfeiltasten oder WASD und Ziehen mit der Maus. Im Boot kann man sich nur umsehen, je eine Vierteldrehung
+  nach links und rechts. Ausgeworfen wird in Blickrichtung, zum Land hin gar nicht.
+- **Ins Wasser fallen:** Mit fester Schnur (geflochten oder Hochsee, `festeSchnur`) reißt sie bei starken Fischen (Kampf ab
+  `ziehtAbKampf`) nicht mehr. Stattdessen zieht der Fisch einen, „Halt dich fest! Loslassen!“ erscheint, und wer nicht
+  loslässt, fällt nach `reinfallSekunden` ins Wasser. Fisch und gekaufter Köder sind dann weg, die Rute bleibt.
+- **Geheimcode:** 7-mal schnell auf den Levelstern oben links tippen oder klicken. Danach gehört dem Spieler alles aus dem
+  Laden und alle Plätze sind offen; Münzen, Level und Album bleiben.
+- **Neue Fische:** Rotauge, Rotfeder, Karausche, Giebel, Brasse, Schleie, Karpfen, Silberkarpfen, Barbe, Grundel und Aal,
+  dazu der Boilie als Karpfenköder. Der Aal beißt fast nur nachts.
 - **Auflösung** sinkt von selbst, wenn ein Handy unter 27 Bilder pro Sekunde fällt.

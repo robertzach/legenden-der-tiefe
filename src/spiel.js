@@ -33,7 +33,7 @@ export class Spiel {
   }
 
   abmelden() {
-    if (this.phase === 'kampf' || this.phase === 'ergebnis') return;
+    if (['kampf', 'ergebnis', 'faellt', 'nass'].includes(this.phase)) return;
     this.welt.einholen();
     this.speicher.sichern();
     this.profil = null;
@@ -49,12 +49,37 @@ export class Spiel {
 
   // --- Auswahl ---
 
-  reisen(platz) {
+  reisen(platz, ankunft) {
     this.profil.gewaehlt.platz = platz;
     this.speicher.sichern();
-    this.welt.ort(platz);
+    this.welt.ort(platz, ankunft);
     this.ui.schliessen();
     this.setze('bereit');
+  }
+
+  /** Am Anleger ins Boot steigen. Ohne Boot geht es in den Laden. */
+  einsteigen(bootId) {
+    const anleger = this.welt.anlegerHier();
+    if (this.phase !== 'bereit' || !anleger) return;
+    if (!this.profil.besitz.includes(bootId) && !this.profil.allesOffen) {
+      this.ui.laden('boot');
+      return;
+    }
+    const ziel = anleger.boote[bootId];
+    const s = r.platzStatus(this.profil, r.platzNachId[ziel]);
+    if (!s.offen) {
+      this.ui.meldung(`Lass Fische frei, bis du Level ${s.level} hast.`, 3);
+      return;
+    }
+    this.ui.blende(() => this.reisen(ziel));
+  }
+
+  /** Mit dem Boot zurück zum Anleger. */
+  aussteigen() {
+    if (this.phase !== 'bereit' || !this.welt.platz.boot) return;
+    const vom = this.welt.platz.id;
+    const ufer = r.plaetze.find((p) => p.gewaesser === this.welt.platz.gewaesser && !p.boot);
+    this.ui.blende(() => this.reisen(ufer.id, { vom }));
   }
 
   waehlen(art, id) {
@@ -62,6 +87,15 @@ export class Spiel {
     this.speicher.sichern();
     this.welt.ausruesten(this.profil.gewaehlt);
     this.ton.spiele('tippen', 0.6);
+  }
+
+  allesFrei() {
+    r.allesFreischalten(this.profil);
+    this.speicher.sichern();
+    this.welt.ausruesten(this.profil.gewaehlt);
+    this.ton.spiele('level');
+    this.ui.stand();
+    this.ui.meldung('Alles freigeschaltet!', 3);
   }
 
   kaufen(art, id) {
@@ -142,7 +176,7 @@ export class Spiel {
   setze(phase) {
     this.phase = phase;
     if (phase !== 'menue') this.ui.phase(phase);
-    if (phase !== 'kampf') this.ui.hud?.classList.remove('gefahr');
+    if (phase !== 'kampf') this.ui.hud?.classList.remove('gefahr', 'zieht');
   }
 
   // --- Jedes Bild ---
@@ -151,7 +185,17 @@ export class Spiel {
     this.#himmel(dt);
     this.#klang();
     const { welt } = this;
-    if (this.phase === 'bereit' && !this.ui.offen) welt.bewegen(dt, this.steuer);
+    if (this.phase === 'bereit' && !this.ui.offen) {
+      welt.bewegen(dt, this.steuer);
+      // Beim Gehen kommt man zum nächsten Platz
+      const hier = welt.naechsterPlatz();
+      if (hier !== this.profil.gewaehlt.platz) {
+        this.profil.gewaehlt.platz = hier;
+        this.speicher.sichern();
+        this.ui.meldung(r.platzNachId[hier].name, 2);
+      }
+      this.ui.anleger(welt.anlegerHier(), welt.platz.boot);
+    }
     if (this.phase === 'wurf' && (this.uhr -= dt) <= 0) {
       this.ton.spiele('platsch');
       this.#warten();
@@ -159,6 +203,7 @@ export class Spiel {
     else if (this.phase === 'biss' && (this.uhr -= dt) <= 0) {
       this.ui.meldung('Zu spät, der Fisch ist weg.', 2);
       welt.versunken = 0;
+      welt.bissZug = null;
       welt.unterwasser.entkommen();
       this.#warten();
     } else if (this.phase === 'kampf') this.#kampfSchritt(dt);
@@ -194,7 +239,7 @@ export class Spiel {
       return;
     }
     this.uhr = r.anschlagZeit(this.biss.fisch);
-    this.welt.zupfen(1);
+    this.welt.biss();
     this.welt.unterwasser.zugebissen();
     this.welt.spritzen(this.welt.ziel, 18, 0.7);
     this.ton.spiele('biss');
@@ -213,7 +258,8 @@ export class Spiel {
     this.warFlucht = k.flucht;
     this.welt.kampfBild(dt, k, this.gedrueckt);
     this.ui.kampf(k);
-    if (k.spannung > 0.85) navigator.vibrate?.(20);
+    if (k.spannung > 0.85 || k.zug > 0) navigator.vibrate?.(k.zug > 0 ? 40 : 20);
+    if (ergebnis === 'reingefallen') return this.#reinfallen();
     if (ergebnis === 'gerissen') {
       this.ton.spiele('schnurriss');
       if (k.ruteZuSchwach) {
@@ -232,6 +278,30 @@ export class Spiel {
       this.setze('ergebnis');
       this.ui.ergebnis({ ...this.biss, ...album });
     }
+  }
+
+  /** Der Fisch war zu stark: Platsch. Fisch und Köder sind weg, die Rute bleibt. */
+  #reinfallen() {
+    this.gedrueckt = false;
+    this.ton.spiele('kampfplatschen');
+    this.welt.reinfallen();
+    this.setze('faellt');
+    setTimeout(() => this.phase === 'faellt' && this.setze('nass'), 480);
+    const g = this.profil.gewaehlt;
+    const koeder = r.ware.koeder[g.koeder];
+    const verloren = koeder.preis > 0;
+    if (verloren) {
+      this.profil.besitz = this.profil.besitz.filter((id) => id !== g.koeder);
+      g.koeder = 'wurm';
+    }
+    this.speicher.sichern();
+    setTimeout(() => this.ton.spiele('platsch'), 550);
+    setTimeout(() => {
+      this.welt.einholen();
+      this.ui.stand();
+      this.setze('bereit');
+      this.ui.meldung(verloren ? `Platsch! Der Fisch und dein ${koeder.name} sind weg.` : 'Platsch! Du bist ins Wasser gefallen.', 4, verloren ? koeder.id : undefined);
+    }, 2600);
   }
 
   #himmel(dt) {

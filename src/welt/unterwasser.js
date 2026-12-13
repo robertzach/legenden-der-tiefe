@@ -104,7 +104,21 @@ export class Unterwasser {
     const b = new Float32Array(60 * 3).fill(-50);
     this.blasen = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(b, 3)), new THREE.PointsMaterial({ map: punkt, size: 0.05, transparent: true, opacity: 0.8, depthWrite: false, color: '#f2fffb' }));
     this.blasen.userData.v = Array.from({ length: 60 }, () => V());
-    for (const o of [this.staub, this.blasen]) {
+    // Sandwolke beim Zuschnappen
+    const sp = new Float32Array(50 * 3).fill(-50);
+    this.sand = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(sp, 3)), new THREE.PointsMaterial({ map: punkt, size: 0.16, transparent: true, opacity: 0, depthWrite: false, color: '#b8a77e' }));
+    this.sand.userData.v = Array.from({ length: 50 }, () => V());
+    // Ein kleiner Schwarm im Hintergrund
+    const klein = new THREE.SphereGeometry(1, 10, 6).scale(0.09, 0.026, 0.018);
+    const schwanz = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([-0.08, 0, 0, -0.13, 0.025, 0, -0.13, -0.025, 0], 3));
+    schwanz.computeVertexNormals();
+    klein.deleteAttribute('uv');
+    const form = mergeGeometries([klein.toNonIndexed(), schwanz]);
+    this.schwarm = new THREE.InstancedMesh(form, new THREE.MeshStandardMaterial({ color: '#c3cccb', metalness: 0.55, roughness: 0.35, side: THREE.DoubleSide }), 9);
+    this.schwarmDaten = Array.from({ length: 9 }, (_, i) => [Math.random() * 6.28, 0.25 + Math.random() * 0.55, -1.9 - Math.random() * 1.1, 0.8 + Math.random() * 0.5, i]);
+    this.schwarm.frustumCulled = false;
+    this.schreck = 0;
+    for (const o of [this.staub, this.blasen, this.sand, this.schwarm]) {
       o.frustumCulled = false;
       this.szene.add(o);
     }
@@ -227,6 +241,10 @@ export class Unterwasser {
     this.szene.add(this.koeder);
     this.dauer = Math.max(0.6, dauer);
     this.t = 0;
+    this.gestupst = [];
+    this.wackel = 0;
+    this.schreck = 0;
+    this.sand.material.opacity = 0;
     this.seite = Math.random() < 0.5 ? -1 : 1;
     this.phase = 'naht';
   }
@@ -236,6 +254,17 @@ export class Unterwasser {
     this.phase = 'biss';
     this.t = 0;
     this.koeder.visible = false;
+    this.schreck = 1;
+    this.ruck = 1;
+    if (this.grund?.children.length) {
+      const sp = this.sand.geometry.attributes.position;
+      this.sand.userData.v.forEach((v, i) => {
+        const w = Math.random() * 6.28, st = 0.3 + Math.random() * 0.8;
+        sp.setXYZ(i, MAUL.x + (Math.random() - 0.5) * 0.4, -1.05, (Math.random() - 0.5) * 0.4);
+        v.set(Math.cos(w) * st, 0.25 + Math.random() * 0.5, Math.sin(w) * st * 0.6);
+      });
+      this.sand.material.opacity = 0.75;
+    }
     const p = this.blasen.geometry.attributes.position;
     this.blasen.userData.v.forEach((v, i) => {
       const w = Math.random() * 6.28, s = Math.random() * 0.9;
@@ -291,10 +320,17 @@ export class Unterwasser {
     const m = V().copy(MAUL), fi = this.fisch, u = fi.userData.schwimmen;
     let drehung = 0, neigung = 0;
     if (this.phase === 'naht') {
-      // Langsam aus der Tiefe heran, kurz zögern, dann zuschnappen
+      // Aus der Tiefe heran, den Köder prüfen, zweimal anstupsen, dann zuschnappen
       const q = Math.min(1, this.t / this.dauer);
-      const heran = glatt(q, 0, 0.72), schnapp = glatt(q, 0.88, 1) ** 1.5;
-      const fern = (1 - heran) * 3.6 + 0.42 * (1 - schnapp);
+      const heran = glatt(q, 0, 0.55), schnapp = glatt(q, 0.88, 1) ** 1.5;
+      const stups = [0.62, 0.75].reduce((a, s) => a + Math.max(0, 1 - Math.abs(q - s) / 0.035), 0);
+      for (const s of [0.62, 0.75])
+        if (q >= s && !this.gestupst?.includes(s)) {
+          (this.gestupst ??= []).push(s);
+          this.wackel = 1;
+          this.beimStupsen?.();
+        }
+      const fern = (1 - heran) * 3.6 + 0.42 * (1 - schnapp) - stups * 0.36;
       m.x -= fern;
       m.z -= (1 - heran) ** 1.4 * 2.6;
       m.y += (1 - heran) * 0.35 * this.seite + Math.sin(this.zeit * 1.6) * 0.03 * (1 - schnapp);
@@ -325,8 +361,10 @@ export class Unterwasser {
     fi.position.copy(m).sub(V(this.maul * this.mass, 0, 0).applyEuler(fi.rotation));
 
     const k = this.koeder;
-    k.position.set(MAUL.x + Math.sin(this.zeit * 1.3) * 0.02, MAUL.y + Math.sin(this.zeit * 1.9) * 0.025, 0);
-    k.rotation.set(0, Math.sin(this.zeit * 0.8) * 0.5, Math.sin(this.zeit * 1.5) * 0.12);
+    this.wackel = Math.max(0, this.wackel - dt * 2.5);
+    const w = this.wackel * Math.sin(this.zeit * 38);
+    k.position.set(MAUL.x + Math.sin(this.zeit * 1.3) * 0.02 + w * 0.05, MAUL.y + Math.sin(this.zeit * 1.9) * 0.025 - this.wackel * 0.04, 0);
+    k.rotation.set(0, Math.sin(this.zeit * 0.8) * 0.5, Math.sin(this.zeit * 1.5) * 0.12 + w * 0.5);
     const ende = this.phase === 'biss' ? m : V(k.position.x, k.position.y + 0.05, 0);
     const p = this.schnur.geometry.attributes.position;
     for (let i = 0; i < 9; i++) {
@@ -345,10 +383,34 @@ export class Unterwasser {
     });
     b.needsUpdate = true;
     this.staub.position.set(Math.sin(this.zeit * 0.2) * 0.3, Math.sin(this.zeit * 0.13) * 0.2, 0);
+    // Sand sinkt langsam wieder ab
+    const sp = this.sand.geometry.attributes.position;
+    this.sand.userData.v.forEach((v, i) => {
+      v.multiplyScalar(1 - dt * 1.6);
+      v.y -= dt * 0.05;
+      sp.setXYZ(i, sp.getX(i) + v.x * dt, sp.getY(i) + v.y * dt, sp.getZ(i) + v.z * dt);
+    });
+    sp.needsUpdate = true;
+    this.sand.material.opacity = Math.max(0, this.sand.material.opacity - dt * 0.35);
+    // Der Schwarm zieht seine Kreise und stiebt beim Zuschnappen davon
+    this.schreck = Math.max(0, this.schreck - dt * 0.4);
+    const o = new THREE.Object3D();
+    this.schwarmDaten.forEach(([ph, y, z, v, i]) => {
+      const a = ph + this.zeit * v * (0.35 + this.schreck * 2.5);
+      const flucht = (1 - this.schreck) ** 0.3 < 1 ? this.schreck : 0;
+      o.position.set(Math.sin(a) * (1.8 + flucht * 3) - 0.4, y + Math.sin(a * 2 + i) * 0.08 + flucht * 0.5, z + Math.cos(a) * 0.6 - flucht * 2);
+      o.rotation.set(0, -a + (v > 0 ? Math.PI : 0) + Math.PI / 2, Math.sin(this.zeit * 9 + i) * 0.1);
+      o.updateMatrix();
+      this.schwarm.setMatrixAt(i, o.matrix);
+    });
+    this.schwarm.instanceMatrix.needsUpdate = true;
+    this.ruck = Math.max(0, (this.ruck ?? 0) - dt * 3);
     // Große Fische aus größerem Abstand, damit man sie ganz sieht
     const weit = 2.45 + (this.mass - 1.15) * 1.3;
     this.kamera.position.set(-this.mass * 0.28 + Math.sin(this.zeit * 0.5) * 0.06, 0.12, weit);
     this.kamera.lookAt(-this.mass * 0.28 + 0.1, 0.02, 0);
+    // Beim Zuschnappen wackelt das Bild kurz
+    if (this.ruck) this.kamera.position.add(V(Math.sin(this.zeit * 61) * 0.05, Math.sin(this.zeit * 47) * 0.04, 0).multiplyScalar(this.ruck));
   }
 
   /** b, h: Größe des Bildschirms in CSS-Pixeln. */

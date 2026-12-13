@@ -98,6 +98,18 @@ export class UI {
     const platte = (kind, text, onclick) => el('button.platte', { onclick }, kind, el('span', {}, text));
     t.name = el('strong');
     t.level = el('b');
+    // Geheim: 7-mal schnell auf den Stern tippen schaltet alles frei
+    let tipps = [];
+    t.stern = el('span.levelstern', {
+      onpointerdown: () => {
+        const jetzt = performance.now();
+        tipps = [...tipps.filter((z) => jetzt - z < 3000), jetzt];
+        if (tipps.length >= 7) {
+          tipps = [];
+          spiel.allesFrei();
+        }
+      },
+    }, symbol('stern'), t.level);
     t.ep = el('i');
     t.muenzen = el('span.betrag');
     t.wetter = el('span.wetter');
@@ -114,6 +126,7 @@ export class UI {
     t.zeiger = el('i.zeiger');
     t.fisch = el('span.strecke-fisch');
     t.warnung = el('.warnung', {}, 'Loslassen!');
+    t.nass = el('.nass', { 'aria-hidden': 'true' }, el('b', {}, 'Platsch!'), ...Array.from({ length: 14 }, (_, i) => el('i', { stil: `left:${(i * 37) % 100}%;animation-delay:${(i % 5) * 0.18}s;width:${8 + (i % 4) * 6}px;height:${8 + (i % 4) * 6}px` })));
     t.kampf = el('.kampf', {}, el('.spannung', { role: 'img', 'aria-label': 'Spannung der Schnur' }, t.zeiger), el('.strecke', {}, t.fisch), t.warnung);
     t.meldung = el('.meldung', { role: 'status' });
     t.ergebnis = el('.ergebnis');
@@ -121,11 +134,12 @@ export class UI {
     t.knopf = el('i');
     t.joystick = el('.joystick', { role: 'img', 'aria-label': 'Joystick: nach oben gehen, zur Seite drehen' }, t.knopf);
     t.hilfe = el('.hilfe');
+    t.boote = el('.boote');
     this.hud = el('.hud', {},
       el('.oben', {},
-        el('.spieler', {}, el('span.levelstern', {}, symbol('stern'), t.level), el('div', {}, t.name, el('.ep', {}, t.ep)), t.muenzen),
+        el('.spieler', {}, t.stern, el('div', {}, t.name, el('.ep', {}, t.ep)), t.muenzen),
         el('.rechts', {}, t.wetter, t.ton, t.musik, runde('person', 'Spieler wechseln', () => spiel.abmelden()))),
-      t.kampf, t.meldung, t.tasten, t.joystick, t.hilfe, t.einholen, t.aktion, t.ergebnis);
+      t.kampf, t.nass, t.meldung, t.tasten, t.joystick, t.hilfe, t.boote, t.einholen, t.aktion, t.ergebnis);
     this.wurzel.replaceChildren(this.hud, t.fenster);
 
     // Die große Taste reagiert beim Drücken, nicht erst beim Loslassen.
@@ -143,6 +157,38 @@ export class UI {
     this.#joystick();
     this.stand();
     this.tonAnzeige();
+  }
+
+  /** Am Anleger: Knöpfe zum Einsteigen. Im Boot: zurück ans Ufer. */
+  anleger(anleger, imBoot) {
+    const kennung = imBoot ? 'boot' : anleger ? `${anleger.name}/${this.spiel.profil.besitz.length}/${this.spiel.profil.allesOffen}` : '';
+    if (this.anlegerKennung === kennung) return;
+    this.anlegerKennung = kennung;
+    const p = this.spiel.profil;
+    if (imBoot) {
+      this.t.boote.replaceChildren(el('button.gross.einsteigen', { onclick: () => this.spiel.aussteigen() }, symbol('karte'), el('span', {}, 'Ans Ufer')));
+      return;
+    }
+    this.t.boote.replaceChildren(
+      ...(anleger
+        ? Object.keys(anleger.boote).map((id) => {
+            const hat = p.besitz.includes(id) || p.allesOffen;
+            return el(`button.gross.einsteigen${hat ? '' : '.zu'}`, { onclick: () => this.spiel.einsteigen(id) }, this.bild(id), el('span', {}, r.ware.boot[id].name), hat ? null : symbol('schloss'));
+          })
+        : []),
+    );
+  }
+
+  /** Kurz schwarz überblenden, etwa beim Einsteigen. */
+  blende(dann) {
+    const b = el('.blende');
+    document.body.append(b);
+    requestAnimationFrame(() => b.classList.add('an'));
+    setTimeout(() => {
+      dann();
+      b.classList.remove('an');
+      setTimeout(() => b.remove(), 450);
+    }, 420);
   }
 
   /** Daumen-Joystick: nach oben gehen, nach unten zurück, zur Seite drehen. */
@@ -225,7 +271,9 @@ export class UI {
     const s = Math.min(1, k.spannung);
     t.zeiger.style.transform = `translateX(${s * 100}%)`;
     t.fisch.style.left = `${k.fortschritt * 100}%`;
-    this.hud.classList.toggle('gefahr', s > 0.78);
+    this.hud.classList.toggle('gefahr', s > 0.78 || k.zug > 0);
+    this.hud.classList.toggle('zieht', k.zug > 0.05);
+    t.warnung.textContent = k.zug > 0.05 ? 'Halt dich fest! Loslassen!' : 'Loslassen!';
   }
 
   kampfFisch() {

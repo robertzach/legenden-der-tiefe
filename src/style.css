@@ -17,6 +17,8 @@
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; background: var(--tief); user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 #welt { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; }
+/* Leichte Abdunklung am Rand, wie bei einer Kamera */
+body::after { content: ''; position: fixed; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 45%, transparent 55%, rgb(5 14 18 / 0.32) 100%); }
 #ui { position: fixed; inset: 0; pointer-events: none; }
 #ui button, #ui input, .fenster, .start { pointer-events: auto; }
 h1, h2, h3, p, figure { margin: 0; }
@@ -59,7 +61,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--gold); outl
 .oben { position: absolute; inset: var(--oben) var(--rand) auto; display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
 .spieler, .wetter { display: flex; align-items: center; gap: 12px; height: 48px; padding: 0 14px 0 6px; border-radius: 24px; background: var(--tafel); }
 .spieler strong { display: block; max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.1; }
-.levelstern { position: relative; display: grid; place-items: center; width: 42px; height: 42px; color: var(--gold); }
+.levelstern { pointer-events: auto; touch-action: manipulation; position: relative; display: grid; place-items: center; width: 42px; height: 42px; color: var(--gold); }
 .levelstern .symbol { width: 42px; height: 42px; }
 .levelstern b { position: absolute; color: #2b1c00; font-size: 17px; margin-top: 3px; }
 .ep { width: 92px; height: 7px; margin-top: 4px; border-radius: 4px; background: rgb(255 255 255 / 0.2); overflow: hidden; }
@@ -106,6 +108,27 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--gold); outl
 .freilassen { background: #1f6a4a; }
 .verkaufen { background: #6a4a12; }
 .freilassen .symbol { color: #ffe08a; }
+
+/* Anleger */
+.boote { position: absolute; right: calc(var(--rand) + 6px); bottom: calc(var(--unten) + 168px); display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }
+.einsteigen { background: #1f5a6a; box-shadow: 0 0 0 4px rgb(9 28 33 / 0.5); }
+.einsteigen img { width: 64px; height: 40px; object-fit: contain; }
+.einsteigen.zu { background: var(--tafel); color: var(--leise); }
+.hud:not([data-phase='bereit']) .boote { display: none; }
+.blende { position: fixed; inset: 0; background: #050d10; opacity: 0; transition: opacity 0.4s; pointer-events: none; z-index: 50; }
+.blende.an { opacity: 1; }
+@media (max-height: 420px) { .boote { bottom: calc(var(--unten) + 150px); } .einsteigen { min-height: 50px; } }
+
+/* Ins Wasser gefallen */
+.nass { display: none; position: absolute; inset: 0; overflow: hidden; background: linear-gradient(#2f7d8e, #0d3b4a 55%, #061e27); animation: eintauchen 0.25s ease-out; }
+[data-phase='nass'] .nass { display: grid; place-items: center; }
+.nass b { font-size: clamp(56px, 16vmin, 120px); color: #e9fbff; text-shadow: 0 4px 24px rgb(0 0 0 / 0.4); animation: wackeln 0.6s ease-in-out infinite alternate; }
+.nass i { position: absolute; bottom: -40px; border-radius: 50%; border: 2px solid rgb(230 250 255 / 0.7); background: rgb(230 250 255 / 0.15); animation: blase 1.4s ease-in infinite; }
+@keyframes eintauchen { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0); } }
+@keyframes wackeln { from { transform: rotate(-4deg) scale(1); } to { transform: rotate(4deg) scale(1.08); } }
+@keyframes blase { to { transform: translateY(-115vh) translateX(20px); opacity: 0.2; } }
+[data-phase='nass'] .aktion, [data-phase='nass'] .oben, [data-phase='faellt'] .aktion, [data-phase='faellt'] .oben { display: none; }
+.zieht .warnung { animation: puls 0.25s infinite alternate; }
 
 /* Gehen und Umsehen */
 .joystick { position: absolute; left: calc(var(--rand) + 4px); bottom: calc(var(--unten) + 96px); width: 124px; height: 124px; border-radius: 50%; background: rgb(9 28 33 / 0.5); border: 3px solid rgb(243 241 231 / 0.35); display: grid; place-items: center; touch-action: none; pointer-events: auto; }

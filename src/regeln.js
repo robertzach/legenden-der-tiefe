@@ -34,6 +34,7 @@ export function levelFortschritt(ep) {
 }
 
 export function platzStatus(profil, platz) {
+  if (profil.allesOffen) return { offen: true };
   const g = gewaesserNachId[platz.gewaesser];
   if (levelVon(profil.ep) < g.level) return { offen: false, level: g.level };
   if (platz.boot && !profil.besitz.includes(platz.boot)) return { offen: false, boot: platz.boot };
@@ -105,6 +106,9 @@ export class Kampf {
     this.flucht = false;
     this.wechselIn = 1.5;
     this.ueberlast = 0;
+    // Hält die Schnur, zieht ein starker Fisch einen stattdessen ins Wasser
+    this.schnurHaelt = !this.ruteZuSchwach && ware.schnur[ausruestung.schnur].kraft >= k.festeSchnur && this.fischkraft >= k.ziehtAbKampf;
+    this.zug = 0;
     this.zeit = 0;
     this.ergebnis = null;
   }
@@ -132,8 +136,12 @@ export class Kampf {
     else if (this.flucht) this.distanz += (0.4 + this.fischkraft * 0.06) * this.ausdauer * dt;
     this.distanz = Math.min(this.distanz, this.start * 1.6);
 
+    const k = konfig.kampf;
     this.ueberlast = this.spannung >= 1 ? this.ueberlast + dt : 0;
-    if (this.ueberlast > konfig.kampf.reissToleranzSekunden) this.ergebnis = 'gerissen';
+    if (this.schnurHaelt && this.spannung >= 0.98) this.zug += dt / k.reinfallSekunden;
+    else if (this.spannung < 0.75) this.zug = Math.max(0, this.zug - dt * 0.25);
+    if (this.zug >= 1) this.ergebnis = 'reingefallen';
+    else if (!this.schnurHaelt && this.ueberlast > k.reissToleranzSekunden) this.ergebnis = 'gerissen';
     else if (this.distanz <= this.ziel) this.ergebnis = 'gefangen';
     return this.ergebnis;
   }
@@ -144,6 +152,13 @@ export class Kampf {
 }
 
 // --- Änderungen am Profil ---
+
+/** Geheimcode: alles aus dem Laden besitzen und alle Plätze offen. Münzen, Level und Album bleiben. */
+export function allesFreischalten(profil) {
+  for (const liste of Object.values(konfig.ausruestung)) for (const w of liste) if (!profil.besitz.includes(w.id)) profil.besitz.push(w.id);
+  for (const art of ['schnur', 'rolle']) profil.gewaehlt[art] = konfig.ausruestung[art].at(-1).id;
+  profil.allesOffen = true;
+}
 
 export function neuesProfil(name) {
   return {

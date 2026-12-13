@@ -34,12 +34,13 @@ async function start() {
   ui.spiel = spiel;
 
   const fortschritt = ui.ladebild();
+  const BILDER = 53;
   // Zwischen den Bildern kurz Luft lassen, damit der Balken sichtbar läuft.
   const luft = () => new Promise((ok) => setTimeout(ok, 0));
   let n = 0;
   for (const [id, bild] of welt.bilder()) {
     ui.bilder[id] = bild;
-    fortschritt(++n / 42);
+    fortschritt(++n / BILDER);
     await luft();
   }
   const erstes = speicher.profile[0]?.gewaehlt;

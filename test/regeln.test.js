@@ -32,7 +32,7 @@ const serie = (f, a, o) => Array.from({ length: 60 }, (_, i) => spiele(f, a, i *
 const quote = (l) => l.filter((k) => k.ergebnis === 'gefangen').length / l.length;
 
 test('Fischdaten sind vollständig und verweisen auf Bekanntes', () => {
-  assert.equal(r.fische.length, 19);
+  assert.equal(r.fische.length, 30);
   for (const f of r.fische) {
     for (const feld of ['name', 'gewaesser', 'gewicht', 'seltenheit', 'kampf', 'koeder', 'beisszeit', 'wetter', 'preis', 'ep', 'aussehen'])
       assert.ok(f[feld] !== undefined, `${f.id}: ${feld}`);
@@ -67,6 +67,31 @@ test('dauernd kurbeln reicht nur beim Barsch, nicht bei starken Fischen', () => 
     const f = r.fischNachId[id];
     assert.ok(quote(serie(f, passend[f.rute], { immer: true })) < 0.1, id);
   }
+});
+
+test('feste Schnur und starker Fisch: wer nicht loslässt, fällt ins Wasser statt dass die Schnur reißt', () => {
+  for (const id of ['wels', 'thunfisch', 'weisser-hai']) {
+    const f = r.fischNachId[id];
+    const l = serie(f, passend[f.rute], { immer: true });
+    assert.ok(l.filter((k) => k.ergebnis === 'reingefallen').length / l.length > 0.9, id);
+  }
+  // schwache Schnur: sie reißt wie bisher
+  const hecht = serie(r.fischNachId.hecht, passend[1], { immer: true });
+  assert.ok(hecht.every((k) => k.ergebnis !== 'reingefallen'));
+  // kleine Fische ziehen niemanden ins Wasser, auch mit fester Schnur
+  const barsch = serie(r.fischNachId.barsch, passend[3], { immer: true });
+  assert.ok(barsch.every((k) => k.ergebnis !== 'reingefallen'));
+  // Loslassen, sobald es zieht, rettet einen
+  const k = new r.Kampf({ fisch: r.fischNachId.wels, kg: 80, ausruestung: passend[2], weite: 20, zufall: zufallVon(5) });
+  let warZug = false, kurbeln = true;
+  while (!k.ergebnis && k.zeit < 400) {
+    if (k.zug > 0.25) kurbeln = false;
+    else if (k.spannung < 0.4) kurbeln = true;
+    k.schritt(1 / 30, kurbeln);
+    warZug ||= k.zug > 0.25;
+  }
+  assert.ok(warZug);
+  assert.equal(k.ergebnis, 'gefangen');
 });
 
 test('Köder, Tageszeit und Wetter bestimmen den Biss', () => {
@@ -124,4 +149,14 @@ test('Profile bleiben getrennt und überstehen einen Neustart', () => {
   assert.equal(new Speicher(ablage).profile.length, 1);
   daten.set('legenden-der-tiefe', '{kaputt');
   assert.equal(new Speicher(ablage).profile.length, 0);
+});
+
+test('Geheimcode: alles besitzen und alle Plätze offen, Münzen und Level bleiben', () => {
+  const p = r.neuesProfil('Kind');
+  r.allesFreischalten(p);
+  for (const liste of Object.values(r.konfig.ausruestung)) for (const w of liste) assert.ok(p.besitz.includes(w.id), w.id);
+  for (const platz of r.plaetze) assert.ok(r.platzStatus(p, platz).offen, platz.id);
+  assert.equal(p.muenzen, r.konfig.startMuenzen);
+  assert.equal(p.ep, 0);
+  assert.equal(new Set(p.besitz).size, p.besitz.length);
 });

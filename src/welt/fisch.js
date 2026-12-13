@@ -204,20 +204,24 @@ export function fischModell(daten) {
   gruppe.userData.schwimmen = schwimmen;
   haut ??= flossenTextur();
 
-  const beweglich = (mat, krake = false) => {
+  const art = a.bau === 'krake' ? 'krake' : a.aal ? 'aal' : 'fisch';
+  const beweglich = (mat) => {
     mat.onBeforeCompile = (s) => {
       s.uniforms.zeit = schwimmen.zeit;
       s.uniforms.staerke = schwimmen.staerke;
       s.vertexShader = `uniform float zeit;uniform float staerke;\n${s.vertexShader}`.replace(
         '#include <begin_vertex>',
-        krake
+        art === 'aal'
+          ? `vec3 transformed = position; float q = 0.55-position.x;
+             transformed.z += sin(zeit*4.5+position.x*13.0)*(0.25+q)*staerke*0.9;`
+          : art === 'krake'
           ? `vec3 transformed = position; float q = max(0.0, -position.x);
              transformed.yz += vec2(sin(zeit*2.2+q*9.0+position.z*4.0), cos(zeit*1.9+q*8.0+position.y*5.0))*q*q*staerke*2.5;`
           : `vec3 transformed = position; float q = clamp(0.35-position.x,0.0,1.2);
              transformed.z += sin(zeit*7.0+position.x*6.0)*q*q*staerke*2.2;`,
       );
     };
-    mat.customProgramCacheKey = () => (krake ? 'krake' : 'fisch');
+    mat.customProgramCacheKey = () => art;
     return mat;
   };
   const dazu = (g, m) => {
@@ -265,7 +269,7 @@ export function fischModell(daten) {
     n.setXYZ(q, v.x, v.y, v.z);
   }
   const [karte, relief] = koerperTextur(a, daten.id.length * 977 + daten.id.charCodeAt(0));
-  dazu(g, beweglich(new THREE.MeshPhysicalMaterial({ map: karte, bumpMap: relief, bumpScale: 1.4, roughness: 0.42, metalness: a.kante ? 0 : 0.22, clearcoat: 0.55, clearcoatRoughness: 0.25 })));
+  dazu(g, beweglich(new THREE.MeshPhysicalMaterial({ map: karte, bumpMap: relief, bumpScale: 1.4, roughness: a.aal ? 0.3 : 0.42, metalness: a.kante || a.aal ? 0 : 0.22, clearcoat: a.aal ? 0.9 : 0.55, clearcoatRoughness: 0.25 })));
 
   // --- Flossen ---
   const flossenMat = {};
@@ -409,8 +413,8 @@ function krake(a, dazu, beweglich) {
     x.fill();
   }
   const karte = textur(c, { wiederholen: true });
-  const mat = beweglich(new THREE.MeshPhysicalMaterial({ map: karte, bumpMap: karte, bumpScale: 2, roughness: 0.42, clearcoat: 0.6, clearcoatRoughness: 0.3 }), true);
-  const napf = beweglich(new THREE.MeshStandardMaterial({ color: a.farben[2], roughness: 0.5 }), true);
+  const mat = beweglich(new THREE.MeshPhysicalMaterial({ map: karte, bumpMap: karte, bumpScale: 2, roughness: 0.42, clearcoat: 0.6, clearcoatRoughness: 0.3 }));
+  const napf = beweglich(new THREE.MeshStandardMaterial({ color: a.farben[2], roughness: 0.5 }));
   const m = new THREE.SphereGeometry(1, 28, 20), p = m.attributes.position;
   for (let i = 0; i < p.count; i++) {
     const px = p.getX(i), eng = px < 0 ? 1 + px * 0.28 : 1;

@@ -6,7 +6,8 @@ import { platzNachId, fische, konfig, laengeCm } from '../regeln.js';
 import { entsorgen, fischModell } from './fisch.js';
 import * as geraet from './geraet.js';
 import { Himmel } from './himmel.js';
-import { aufSteg, baueLandschaft, landschaftEntsorgen, stegKante } from './landschaft.js';
+import { WIND, baueWelt, landschaftEntsorgen, stegBei, stegKante, weltVon } from './landschaft.js';
+import { Leben } from './leben.js';
 import { Unterwasser } from './unterwasser.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -16,8 +17,6 @@ const AUGE = { null: 2.05, ruderboot: 1.35, motorboot: 1.85, hochseeboot: 2.75 }
 const NAH = { null: 4.5, ruderboot: 4, motorboot: 4.8, hochseeboot: 6.5 };
 const ZIEHRADIUS = { 'teich-mitte': 10, 'fluss-mitte': 9, 'meer-riff': 18, 'meer-hochsee': 25 };
 const PUNKTE = 49;
-const START = { x: 0, z: -0.9 }; // am Ufer: auf dem Steg
-const GEHRADIUS = 12;
 const AUGHOEHE = 1.55;
 
 export class Welt {
@@ -48,6 +47,9 @@ export class Welt {
     this.#regenBauen();
 
     this.unterwasser = new Unterwasser(this.spiegelraum);
+    // Stupst der Fisch unten den Köder an, zuckt oben die Pose
+    this.unterwasser.beimStupsen = () => this.zupfen(0.3);
+    this.leben = new Leben(this.szene);
 
     this.zeit = 0;
     this.lage = { x: 0, z: 0, w: 0, v: 0 }; // wo der Spieler ist und wohin der Bug zeigt
@@ -75,9 +77,13 @@ export class Welt {
 
   // --- Ort und Ausrüstung ---
 
-  ort(platzId) {
-    if (this.platz?.id === platzId) return;
-    if (this.land) {
+  /** Geht zu einem Platz. ankunft: eigene Stelle am Ufer, etwa beim Aussteigen am Anleger. */
+  ort(platzId, ankunft) {
+    if (this.platz?.id === platzId && !ankunft) return;
+    // Innerhalb derselben Gegend nur hingehen, nicht neu bauen
+    const platz = platzNachId[platzId], art = weltVon(platz);
+    const neu = this.land?.art !== art;
+    if (neu && this.land) {
       this.szene.remove(this.land.gruppe);
       landschaftEntsorgen(this.land);
     }
@@ -86,20 +92,49 @@ export class Welt {
       entsorgen(this.boot);
       this.boot = null;
     }
-    this.platz = platzNachId[platzId];
-    Object.assign(this.lage, { x: 0, z: this.platz.boot ? 0 : START.z, w: 0, v: 0 });
+    this.platz = platz;
+    if (neu) {
+      this.land = baueWelt(art);
+      this.land.wasser.spiegelTakt = [2, 2, 3, 4][this.stufe];
+      this.szene.add(this.land.gruppe);
+    }
+    // ankunft.vom: aus diesem Boot am passenden Anleger aussteigen
+    const p = (ankunft?.vom ? this.anlegerFuer(ankunft.vom) : ankunft) ?? this.land.plaetze[platzId];
+    Object.assign(this.lage, { x: p.x, z: p.z, w: p.w, v: 0 });
+    this.bootStart = { x: p.x, z: p.z };
     this.umsehen = 0;
     this.gang = 0;
-    this.land = baueLandschaft(this.platz);
-    this.land.wasser.spiegelTakt = [2, 2, 3, 4][this.stufe];
-    this.szene.add(this.land.gruppe);
+    this.grundHoehe = null;
     if (this.platz.boot) {
       this.boot = geraet.boot(this.platz.boot);
       if (this.boot.userData.heck) this.boot.userData.heck.visible = false;
       this.szene.add(this.boot);
     }
-    this.unterwasser.vorbereiten(this.renderer, this.platz, this.szene, this.kamera);
+    if (neu) {
+      this.unterwasser.vorbereiten(this.renderer, this.platz, this.szene, this.kamera);
+      this.leben.bauen(art, { x: p.x, z: p.z, w: p.w });
+    }
     this.einholen();
+  }
+
+  /** Der Uferplatz, dem man am nächsten ist; im Boot der Bootsplatz. */
+  naechsterPlatz() {
+    if (this.boot) return this.platz.id;
+    let bester = this.platz.id, weit = Infinity;
+    for (const [id, p] of Object.entries(this.land.plaetze))
+      if (p.art === 'ufer' && Math.hypot(p.x - this.lage.x, p.z - this.lage.z) < weit) [bester, weit] = [id, Math.hypot(p.x - this.lage.x, p.z - this.lage.z)];
+    return bester;
+  }
+
+  /** Steht man an einem Anleger? Dann kann man einsteigen. */
+  anlegerHier() {
+    if (this.boot) return null;
+    return this.land.anleger.find((a) => Math.hypot(a.x - this.lage.x, a.z - this.lage.z) < 4.5) ?? null;
+  }
+
+  /** Der Anleger, an dem das Boot dieses Platzes liegt, zum Aussteigen. */
+  anlegerFuer(platzId) {
+    return this.land.anleger.find((a) => Object.values(a.boote).includes(platzId)) ?? null;
   }
 
   ausruesten({ rute, rolle, schnur }) {
@@ -127,19 +162,21 @@ export class Welt {
     return V(x * c + z * s, p.y, -x * s + z * c);
   }
 
-  #tief = (x, z) => this.land.hoehe(x, z) < -0.9 && (this.boot || !aufSteg(x, z, 0.6));
+  #tief = (x, z) => this.land.hoehe(x, z) < -0.9 && !stegBei(this.land.stege, x, z, 0.6);
 
   /** Bodenhöhe am Ufer: Bretter des Stegs oder Gelände. */
   boden(x, z) {
-    return aufSteg(x, z) ? 0.55 : this.land.hoehe(x, z);
+    return stegBei(this.land.stege, x, z)?.hoehe ?? this.land.hoehe(x, z);
   }
 
   /** Darf man am Ufer hier stehen? Trocken, nicht zu steil, nicht in Steinen oder Bänken, nicht zu weit weg. */
   #begehbar = (x, z) => {
-    if (Math.hypot(x - START.x, z - START.z) > GEHRADIUS) return false;
-    if (this.land.hindernisse.some((h) => Math.hypot(x - h.x, z - h.z) < h.r + 0.3)) return false;
-    if (aufSteg(x, z, -0.15)) return true;
-    if (aufSteg(x, z, 0.25)) return false; // nicht über die Kante oder in die Pfosten
+    const { land } = this;
+    if (!land.nahAmWeg(x, z)) return false;
+    if (land.hindernisse.some((h) => Math.hypot(x - h.x, z - h.z) < h.r + 0.3)) return false;
+    if (stegBei(land.stege, x, z, -0.15)) return true;
+    // Neben dem Steg: nur auf trockenem Land, nicht in die Pfosten
+    if (stegKante(land.stege, x, z) > (stegBei(land.stege, x, z, 0.4)?.hoehe ?? 0) + 0.2) return false;
     const y = this.land.hoehe(x, z);
     return y > 0.08 && y < 3 && Math.hypot(this.land.hoehe(x + 0.5, z) - y, this.land.hoehe(x, z + 0.5) - y) < 0.4;
   };
@@ -178,6 +215,12 @@ export class Welt {
     this.pose.visible = false;
     this.versunken = 0;
     return 0.45 + this.wurf.dauer;
+  }
+
+  /** Der Fisch hat gebissen: Die Pose wird unter Wasser und zur Seite gezogen, die Schnur spannt sich. */
+  biss() {
+    this.bissZug = { t: 0, w: Math.random() * 6.28 };
+    this.zupfen(1);
   }
 
   zupfen(staerke) {
@@ -221,11 +264,14 @@ export class Welt {
   }
 
   kampfBild(dt, kampf, kurbelt) {
+    this.kampfZug = kampf.zug;
+    this.bissZug = null;
     const anteil = kampf.distanz / kampf.start;
     this.schwimmZeit += dt * (kampf.flucht ? 1.9 : 0.8);
     const { lage, platz } = this;
     if (platz.boot) {
-      this.kampfWinkel = lenken(this.kampfWinkel, lage, ZIEHRADIUS[platz.id], dt);
+      const versatz = { x: lage.x - this.bootStart.x, z: lage.z - this.bootStart.z };
+      this.kampfWinkel = lenken(this.kampfWinkel, versatz, ZIEHRADIUS[platz.id], dt);
       ziehen(lage, this.kampfWinkel, zugkraft(this.fischKg, platz.boot, kampf.flucht, kampf.spannung), this.#tief, dt);
     }
     const w = this.kampfWinkel + Math.sin(this.schwimmZeit * 0.9) * 0.34 * Math.min(1, anteil + 0.25) + Math.sin(this.schwimmZeit * 0.37) * 0.15;
@@ -272,7 +318,7 @@ export class Welt {
     }
     f.position.set(this.ziel.x, y, this.ziel.z);
     if (!this.sprung && Math.random() < dt * (kampf.flucht ? 9 : 2.5)) this.spritzen(this.ziel, kampf.flucht ? 16 : 6, 0.5 + Math.min(1, l * 0.25));
-    this.soll.biegung = 0.12 + kampf.spannung * 0.75;
+    this.soll.biegung = 0.12 + kampf.spannung * 0.75 + kampf.zug * 0.15;
     this.soll.seite = THREE.MathUtils.clamp(this.vomSpieler(this.ziel).x / weite, -0.5, 0.5) * kampf.spannung;
     this.soll.x = 0.2;
     this.soll.y = 0.5 + (kurbelt ? 0.06 : -0.05);
@@ -297,7 +343,14 @@ export class Welt {
     this.ruhig();
   }
 
+  /** Der Fisch zieht einen vom Steg oder über die Bordwand. */
+  reinfallen() {
+    this.sturz = { t: 0, gespritzt: false };
+  }
+
   einholen() {
+    this.sturz = null;
+    this.bissZug = null;
     this.unterwasser.weg();
     this.#fischWeg();
     this.ausgeworfen = false;
@@ -327,6 +380,8 @@ export class Welt {
     himmel.setze(stunde, wolken, regen, this.zeit);
     this.szene.environmentIntensity = 0.12 + Math.min(1, himmel.sonnenstaerke / 3.3) * 0.4;
     land.wasser.schritt(dt, this.zeit, himmel, regen);
+    WIND.value = this.zeit * (1 + regen * 0.8 + wolken * 0.3);
+    this.leben.schritt(dt, this.zeit, { nacht: himmel.nacht, regen }, { tief: this.#tief, spritzen: (o, n, w) => this.spritzen(o, n, w) });
 
     // Kamera: schaut sanft zu Pose oder Fisch, schaukelt im Boot mit
     const auge = AUGE[this.platz.boot];
@@ -367,6 +422,24 @@ export class Welt {
     kamera.rotation.y = -lage.w - this.umsehen - rel * (kamera.aspect > 1 ? 0.5 : 0.85);
     kamera.rotation.x = -Math.atan2(kamera.position.y, weit + 8) * (kamera.aspect > 1 ? 0.95 : 1.1) - 0.02 + kipp * 0.04;
     kamera.rotation.z = roll * 0.05 - (this.neigung ?? 0) * 0.5;
+    // Der Fisch zieht: nach vorn lehnen, dann hineinstürzen
+    this.vorlage = daempfen(this.vorlage ?? 0, this.kaempft ? this.kampfZug ?? 0 : 0, 6, dt);
+    const sturz = this.sturz ? Math.min(1, (this.sturz.t += dt) / 0.7) : 0;
+    // Erst über Stegende oder Bug hinaus, dann hinunter ins Wasser
+    const bis = this.boot ? -this.boot.userData.bug + 1.2 : 2.4;
+    const vor = this.vorlage * 0.45 + Math.min(1, sturz * 1.4) ** 1.5 * bis;
+    const fallen = THREE.MathUtils.smoothstep(sturz, 0.45, 1);
+    if (vor) {
+      kamera.position.x += Math.sin(-kamera.rotation.y) * vor;
+      kamera.position.z -= Math.cos(-kamera.rotation.y) * vor;
+      kamera.position.y -= this.vorlage * 0.12 + fallen * (kamera.position.y + 0.4);
+      kamera.rotation.x -= this.vorlage * 0.12 + sturz * 0.9;
+      kamera.rotation.z += Math.sin(this.zeit * 30) * this.vorlage * 0.012;
+    }
+    if (this.sturz && sturz > 0.8 && !this.sturz.gespritzt) {
+      this.sturz.gespritzt = true;
+      this.spritzen(V(kamera.position.x, 0, kamera.position.z), 90, 1.8);
+    }
     this.regenNetz.position.set(lage.x, 0, lage.z);
     this.regenNetz.rotation.y = -lage.w;
     this.unterwasser.schritt(dt, himmel);
@@ -394,6 +467,8 @@ export class Welt {
 
   #ruteBild(dt) {
     const a = this.rutenHaltung, s = { ...this.soll };
+    if (this.bissZug) s.biegung = 0.32 + Math.max(0, Math.sin(this.zeit * 9)) * 0.12;
+    else if (this.ausgeworfen && !this.kaempft) s.biegung = 0.03 + (this.tauch ?? 0) * 0.12;
     if (this.wurf?.t < 1) {
       // Ausholen, dann nach vorne schnellen
       const t = this.wurf.t;
@@ -426,6 +501,18 @@ export class Welt {
       const y = this.land.wasser.hoehe(this.ziel.x, this.ziel.z, this.zeit);
       this.tauch = daempfen(this.tauch ?? 0, this.versunken ?? 0, 12, dt);
       if (this.versunken < 0.9) this.versunken = daempfen(this.versunken, 0, 3, dt);
+      const bz = this.bissZug;
+      if (bz && this.versunken > 0.9) {
+        // Weggezogen: abtauchen und mit einer kleinen Bugwelle zur Seite
+        bz.t += dt;
+        this.ziel.x += Math.cos(bz.w) * dt * 0.55;
+        this.ziel.z += Math.sin(bz.w) * dt * 0.55;
+        if ((bz.welle = (bz.welle ?? 0) - dt) <= 0) {
+          bz.welle = 0.22;
+          this.land.wasser.ring(this.ziel.x, this.ziel.z, 0.6);
+        }
+        this.versunken = 1.6;
+      }
       p.position.set(this.ziel.x, y + 0.03 - this.tauch * 0.2 * p.scale.x, this.ziel.z);
       p.rotation.set(Math.sin(this.zeit * 1.7) * 0.12, 0, Math.sin(this.zeit * 1.3 + 1) * 0.12 + this.tauch * 0.5);
     }
@@ -453,10 +540,10 @@ export class Welt {
     if (!this.schnur.visible) return;
     const a = this.rute.gruppe.localToWorld(this.rute.spitze.clone());
     const b = this.kaempft ? this.fisch.localToWorld(V(0.5, 0, 0)) : this.pose.position.clone().add(V(0, 0.1, 0));
-    const durchhang = this.kaempft ? Math.max(0, 0.5 - this.rutenHaltung.biegung) * 0.6 : this.wurf?.t < 1 ? -0.4 : 0.9;
+    const durchhang = this.bissZug ? 0.05 : this.kaempft ? Math.max(0, 0.5 - this.rutenHaltung.biegung) * 0.6 : this.wurf?.t < 1 ? -0.4 : 0.9;
     const hoehen = this.boot
       ? schnurHoehen(this.vomSpieler(a), this.vomSpieler(b), durchhang, (x, z) => this.boot.userData.oberkante(x, z) + this.boot.position.y, PUNKTE - 1)
-      : schnurHoehen(a, b, durchhang, stegKante, PUNKTE - 1);
+      : schnurHoehen(a, b, durchhang, (x, z) => stegKante(this.land.stege, x, z), PUNKTE - 1);
     const p = this.schnur.geometry.attributes.position;
     hoehen.forEach((y, i) => {
       const t = i / (PUNKTE - 1);

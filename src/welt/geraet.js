@@ -162,6 +162,24 @@ export function koeder(id) {
       haken(0, -0.1, 2.6),
     );
   }
+  if (id === 'boilie') {
+    // Zwei Kugeln am Haar unter dem Haken, wie beim Karpfenangeln
+    const [c, x] = [document.createElement('canvas'), null];
+    c.width = c.height = 64;
+    const k = c.getContext('2d');
+    k.fillStyle = '#d6a35a';
+    k.fillRect(0, 0, 64, 64);
+    for (let i = 0; i < 160; i++) {
+      k.fillStyle = ['#8a5a26', '#f1d391', '#b3412a'][i % 3];
+      k.globalAlpha = 0.5;
+      k.fillRect((i * 37) % 64, (i * 23 + (i >> 3)) % 64, 2, 2);
+    }
+    const karte = new THREE.CanvasTexture(c);
+    karte.colorSpace = THREE.SRGBColorSpace;
+    const m = new THREE.MeshPhysicalMaterial({ map: karte, roughness: 0.55, clearcoat: 0.2 });
+    void x;
+    return gruppe(netz(new THREE.SphereGeometry(0.2, 22, 16), m, 0, -0.12, 0), netz(new THREE.SphereGeometry(0.2, 22, 16), m, 0.05, -0.5, 0.02), rohr([V(0, 0.08, 0), V(0, -0.3, 0)], 0.006, stoff('#e8e2cf')), haken(-0.02, 0.25, 1.8));
+  }
   if (id === 'gummifisch') return gruppe(koederFisch('zander', ['#2f7d32', '#9ddc3c', '#f5f3c8'], [], '#8fd435'), netz(new THREE.SphereGeometry(0.05, 14, 10), metall('#8b8f92'), 0.5, 0, 0), haken(0.05, 0.12, 1.6));
   if (id === 'blinker') {
     const b = netz(new THREE.SphereGeometry(1, 24, 14).scale(0.36, 0.13, 0.025), metall('#e3e6e8'));
